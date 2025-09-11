@@ -1,5 +1,30 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useCallback } from "react";
 import * as d3 from "d3";
+
+// Custom hook for responsive D3 charts
+const useResizeObserver = (ref: React.RefObject<HTMLElement>) => {
+  const [dimensions, setDimensions] = useState({ width: 0, height: 0 });
+
+  const updateDimensions = useCallback(() => {
+    if (ref.current) {
+      const { width, height } = ref.current.getBoundingClientRect();
+      setDimensions({ width, height: Math.max(height, 200) });
+    }
+  }, [ref]);
+
+  useEffect(() => {
+    updateDimensions();
+    
+    if (!ref.current) return;
+    
+    const resizeObserver = new ResizeObserver(updateDimensions);
+    resizeObserver.observe(ref.current);
+    
+    return () => resizeObserver.disconnect();
+  }, [updateDimensions]);
+
+  return dimensions;
+};
 
 interface YieldTrendData {
   month: string;

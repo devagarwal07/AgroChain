@@ -52,11 +52,16 @@ interface HealthHeatmapProps {
 }
 
 export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendChartProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
-  const tooltipRef = useRef<HTMLDivElement>(null);
+  const responsive = useResizeObserver(containerRef);
   const [tooltip, setTooltip] = useState<{visible: boolean, x: number, y: number, content: string}>({
     visible: false, x: 0, y: 0, content: ""
   });
+  
+  // Use responsive dimensions when available, fallback to props
+  const chartWidth = responsive.width > 0 ? responsive.width : width;
+  const chartHeight = responsive.width > 0 ? Math.min(responsive.height, 400) : height;
 
   useEffect(() => {
     if (!data.length || !svgRef.current) return;
@@ -65,8 +70,8 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
     svg.selectAll("*").remove();
 
     const margin = { top: 20, right: 80, bottom: 40, left: 50 };
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
+    const innerWidth = chartWidth - margin.left - margin.right;
+    const innerHeight = chartHeight - margin.top - margin.bottom;
 
     const g = svg
       .append("g")
@@ -84,10 +89,11 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .domain([0, d3.max(data, d => Math.max(d.predicted, d.actual)) || 100])
       .range([innerHeight, 0]);
 
-    // Color scheme
+    // Color scheme using CSS variables for theme support
+    const rootStyles = getComputedStyle(document.documentElement);
     const colors = {
-      predicted: "hsl(142, 45%, 35%)", // primary color
-      actual: "hsl(38, 35%, 35%)"     // secondary color
+      predicted: rootStyles.getPropertyValue('--primary').trim() || 'hsl(142, 45%, 35%)',
+      actual: rootStyles.getPropertyValue('--chart-2').trim() || 'hsl(38, 35%, 35%)'
     };
 
     // Bars for predicted values
@@ -105,12 +111,15 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .style("cursor", "pointer")
       .on("mouseover", function(event, d) {
         d3.select(this).attr("opacity", 1);
-        setTooltip({
-          visible: true,
-          x: event.pageX,
-          y: event.pageY - 10,
-          content: `${d.month}: ${d.predicted} tons (predicted)`
-        });
+        const containerRect = containerRef.current?.getBoundingClientRect();
+        if (containerRect) {
+          setTooltip({
+            visible: true,
+            x: event.clientX - containerRect.left,
+            y: event.clientY - containerRect.top - 10,
+            content: `${d.month}: ${d.predicted} tons (predicted)`
+          });
+        }
       })
       .on("mouseout", function() {
         d3.select(this).attr("opacity", 0.8);
@@ -132,12 +141,15 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .style("cursor", "pointer")
       .on("mouseover", function(event, d) {
         d3.select(this).attr("opacity", 1);
-        setTooltip({
-          visible: true,
-          x: event.pageX,
-          y: event.pageY - 10,
-          content: `${d.month}: ${d.actual} tons (actual)`
-        });
+        const containerRect = containerRef.current?.getBoundingClientRect();
+        if (containerRect) {
+          setTooltip({
+            visible: true,
+            x: event.clientX - containerRect.left,
+            y: event.clientY - containerRect.top - 10,
+            content: `${d.month}: ${d.actual} tons (actual)`
+          });
+        }
       })
       .on("mouseout", function() {
         d3.select(this).attr("opacity", 0.8);
@@ -185,7 +197,7 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .attr("x", 18)
       .attr("y", 10)
       .style("font-size", "12px")
-      .style("fill", "hsl(120, 8%, 15%)")
+      .style("fill", rootStyles.getPropertyValue('--foreground').trim() || 'hsl(120, 8%, 15%)')
       .text("Predicted");
 
     legend.append("rect")
@@ -199,22 +211,22 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .attr("x", 18)
       .attr("y", 30)
       .style("font-size", "12px")
-      .style("fill", "hsl(120, 8%, 15%)")
+      .style("fill", rootStyles.getPropertyValue('--foreground').trim() || 'hsl(120, 8%, 15%)')
       .text("Actual");
 
-  }, [data, width, height]);
+  }, [data, chartWidth, chartHeight]);
 
   return (
-    <div className="w-full overflow-x-auto relative">
+    <div ref={containerRef} className="w-full h-full min-h-[300px] relative">
       <svg
         ref={svgRef}
-        width={width}
-        height={height}
+        width={chartWidth}
+        height={chartHeight}
         className="bg-background"
       />
       {tooltip.visible && (
         <div 
-          className="absolute bg-black text-white text-xs px-2 py-1 rounded pointer-events-none z-10"
+          className="absolute bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs px-2 py-1 rounded pointer-events-none z-10 shadow-lg"
           style={{ left: tooltip.x - 50, top: tooltip.y - 30 }}
         >
           {tooltip.content}
@@ -225,7 +237,15 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
 }
 
 export function HealthHeatmap({ data, width = 400, height = 300 }: HealthHeatmapProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const responsive = useResizeObserver(containerRef);
+  const [tooltip, setTooltip] = useState<{visible: boolean, x: number, y: number, content: string}>({
+    visible: false, x: 0, y: 0, content: ""
+  });
+  
+  const chartWidth = responsive.width > 0 ? responsive.width : width;
+  const chartHeight = responsive.width > 0 ? Math.min(responsive.height, 350) : height;
 
   useEffect(() => {
     if (!data.length || !svgRef.current) return;
@@ -326,22 +346,38 @@ export function HealthHeatmap({ data, width = 400, height = 300 }: HealthHeatmap
       .style("fill", "hsl(120, 8%, 15%)")
       .text("Field Health Zones");
 
-  }, [data, width, height]);
+  }, [data, chartWidth, chartHeight]);
 
   return (
-    <div className="w-full flex justify-center">
+    <div ref={containerRef} className="w-full h-full min-h-[300px] relative flex justify-center">
       <svg
         ref={svgRef}
-        width={width}
-        height={height}
+        width={chartWidth}
+        height={chartHeight}
         className="bg-background"
       />
+      {tooltip.visible && (
+        <div 
+          className="absolute bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs px-2 py-1 rounded pointer-events-none z-10 shadow-lg"
+          style={{ left: tooltip.x - 50, top: tooltip.y - 30 }}
+        >
+          {tooltip.content}
+        </div>
+      )}
     </div>
   );
 }
 
 export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Array<{date: string, ndvi: number}>, width?: number, height?: number }) {
+  const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
+  const responsive = useResizeObserver(containerRef);
+  const [tooltip, setTooltip] = useState<{visible: boolean, x: number, y: number, content: string}>({
+    visible: false, x: 0, y: 0, content: ""
+  });
+  
+  const chartWidth = responsive.width > 0 ? responsive.width : width;
+  const chartHeight = responsive.width > 0 ? Math.min(responsive.height, 250) : height;
 
   useEffect(() => {
     if (!data.length || !svgRef.current) return;
@@ -350,8 +386,11 @@ export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Arra
     svg.selectAll("*").remove();
 
     const margin = { top: 20, right: 30, bottom: 40, left: 50 };
-    const innerWidth = width - margin.left - margin.right;
-    const innerHeight = height - margin.top - margin.bottom;
+    const innerWidth = chartWidth - margin.left - margin.right;
+    const innerHeight = chartHeight - margin.top - margin.bottom;
+    
+    // Get CSS variables for theming
+    const rootStyles = getComputedStyle(document.documentElement);
 
     const g = svg
       .append("g")
@@ -386,11 +425,11 @@ export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Arra
     g.append("path")
       .datum(processedData)
       .attr("fill", "none")
-      .attr("stroke", "hsl(142, 45%, 35%)")
+      .attr("stroke", rootStyles.getPropertyValue('--primary').trim() || "hsl(142, 45%, 35%)")
       .attr("stroke-width", 2)
       .attr("d", line);
 
-    // Add dots
+    // Add dots with interactivity
     g.selectAll(".dot")
       .data(processedData)
       .enter()
@@ -399,7 +438,24 @@ export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Arra
       .attr("cx", d => xScale(d.date))
       .attr("cy", d => yScale(d.ndvi))
       .attr("r", 3)
-      .attr("fill", "hsl(142, 45%, 35%)");
+      .attr("fill", rootStyles.getPropertyValue('--primary').trim() || "hsl(142, 45%, 35%)")
+      .style("cursor", "pointer")
+      .on("mouseover", function(event, d) {
+        d3.select(this).attr("r", 5).attr("stroke", rootStyles.getPropertyValue('--primary-foreground').trim()).attr("stroke-width", 2);
+        const containerRect = containerRef.current?.getBoundingClientRect();
+        if (containerRect) {
+          setTooltip({
+            visible: true,
+            x: event.clientX - containerRect.left,
+            y: event.clientY - containerRect.top - 10,
+            content: `${d3.timeFormat('%m/%d')(d.date)}: NDVI ${d.ndvi.toFixed(3)}`
+          });
+        }
+      })
+      .on("mouseout", function() {
+        d3.select(this).attr("r", 3).attr("stroke", "none");
+        setTooltip(prev => ({ ...prev, visible: false }));
+      });
 
     // X Axis
     const timeFormatter = d3.timeFormat("%m/%d");
@@ -408,14 +464,14 @@ export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Arra
       .call(d3.axisBottom(xScale).tickFormat((domainValue) => timeFormatter(domainValue as Date)))
       .selectAll("text")
       .style("font-size", "10px")
-      .style("fill", "hsl(120, 8%, 45%)");
+      .style("fill", rootStyles.getPropertyValue('--muted-foreground').trim() || "hsl(120, 8%, 45%)");
 
     // Y Axis
     g.append("g")
       .call(d3.axisLeft(yScale))
       .selectAll("text")
       .style("font-size", "10px")
-      .style("fill", "hsl(120, 8%, 45%)");
+      .style("fill", rootStyles.getPropertyValue('--muted-foreground').trim() || "hsl(120, 8%, 45%)");
 
     // Y Axis Label
     g.append("text")
@@ -425,19 +481,27 @@ export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Arra
       .attr("dy", "1em")
       .style("text-anchor", "middle")
       .style("font-size", "10px")
-      .style("fill", "hsl(120, 8%, 45%)")
+      .style("fill", rootStyles.getPropertyValue('--muted-foreground').trim() || "hsl(120, 8%, 45%)")
       .text("NDVI");
 
-  }, [data, width, height]);
+  }, [data, chartWidth, chartHeight]);
 
   return (
-    <div className="w-full">
+    <div ref={containerRef} className="w-full h-full min-h-[200px] relative">
       <svg
         ref={svgRef}
-        width={width}
-        height={height}
+        width={chartWidth}
+        height={chartHeight}
         className="bg-background"
       />
+      {tooltip.visible && (
+        <div 
+          className="absolute bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs px-2 py-1 rounded pointer-events-none z-10 shadow-lg"
+          style={{ left: tooltip.x - 50, top: tooltip.y - 30 }}
+        >
+          {tooltip.content}
+        </div>
+      )}
     </div>
   );
 }

@@ -5,6 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { FarmAnalytics } from "@shared/schema";
+import { YieldTrendChart, HealthHeatmap, NDVITimeSeries } from "./d3-charts";
 import { 
   Brain, 
   Satellite, 
@@ -40,10 +41,29 @@ export function AiAnalytics() {
   };
 
   const heatmapData = [
-    { zone: "North Field", health: 92, yield: "+8%", color: "bg-chart-1" },
-    { zone: "South Field", health: 97, yield: "+15%", color: "bg-primary" },
-    { zone: "East Field", health: 88, yield: "+5%", color: "bg-chart-2" },
-    { zone: "West Field", health: 94, yield: "+12%", color: "bg-chart-3" },
+    { zone: "North Field", health: 92, yield: "+8%", color: "bg-chart-1", x: 1, y: 3 },
+    { zone: "South Field", health: 97, yield: "+15%", color: "bg-primary", x: 1, y: 1 },
+    { zone: "East Field", health: 88, yield: "+5%", color: "bg-chart-2", x: 3, y: 2 },
+    { zone: "West Field", health: 94, yield: "+12%", color: "bg-chart-3", x: 0, y: 2 },
+  ];
+
+  // Sample data for D3 visualizations
+  const yieldTrendData = [
+    { month: "Jan", predicted: 85, actual: 78 },
+    { month: "Feb", predicted: 92, actual: 88 },
+    { month: "Mar", predicted: 88, actual: 95 },
+    { month: "Apr", predicted: 96, actual: 92 },
+    { month: "May", predicted: 104, actual: 98 },
+    { month: "Jun", predicted: 110, actual: 106 },
+  ];
+
+  const ndviData = [
+    { date: "2025-09-01", ndvi: 0.65 },
+    { date: "2025-09-05", ndvi: 0.72 },
+    { date: "2025-09-10", ndvi: 0.78 },
+    { date: "2025-09-15", ndvi: 0.83 },
+    { date: "2025-09-20", ndvi: 0.85 },
+    { date: "2025-09-25", ndvi: 0.87 },
   ];
 
   if (isLoading) {
@@ -306,12 +326,8 @@ export function AiAnalytics() {
               <CardTitle>Yield Predictions & Trends</CardTitle>
             </CardHeader>
             <CardContent>
-              <div className="h-64 bg-muted rounded-lg flex items-center justify-center" data-testid="yield-chart">
-                <div className="text-center text-muted-foreground">
-                  <BarChart3 className="mx-auto h-12 w-12 mb-2" />
-                  <p className="font-medium">Yield Prediction Chart</p>
-                  <p className="text-sm">Chart.js / D3.js Integration</p>
-                </div>
+              <div className="bg-muted/30 rounded-lg p-4" data-testid="yield-chart">
+                <YieldTrendChart data={yieldTrendData} width={550} height={280} />
               </div>
               
               <div className="mt-6 grid md:grid-cols-3 gap-6">

@@ -5,7 +5,7 @@ export interface WebSocketMessage {
   data: any;
 }
 
-export function useWebSocket(url: string) {
+export function useWebSocket(path: string = "/ws") {
   const [connectionStatus, setConnectionStatus] = useState<'Connecting' | 'Open' | 'Closing' | 'Closed'>('Closed');
   const [lastMessage, setLastMessage] = useState<WebSocketMessage | null>(null);
   const ws = useRef<WebSocket | null>(null);
@@ -17,7 +17,7 @@ export function useWebSocket(url: string) {
     }
 
     const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const wsUrl = `${protocol}//${window.location.host}/ws`;
+    const wsUrl = `${protocol}//${window.location.host}${path}`;
     
     ws.current = new WebSocket(wsUrl);
     setConnectionStatus('Connecting');

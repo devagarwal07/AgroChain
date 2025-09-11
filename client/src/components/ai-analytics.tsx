@@ -147,42 +147,17 @@ export function AiAnalytics() {
 
         <TabsContent value="heatmap" className="space-y-6">
           <div className="grid lg:grid-cols-2 gap-6">
-            {/* Satellite Heatmap */}
+            {/* Field Health Heatmap */}
             <Card>
               <CardHeader>
                 <CardTitle className="flex items-center gap-2">
                   <Satellite className="h-5 w-5" />
-                  NDVI Heatmap Analysis
+                  Field Health Zones
                 </CardTitle>
               </CardHeader>
               <CardContent>
-                <div className="relative h-64 bg-muted rounded-lg overflow-hidden mb-4" data-testid="ndvi-heatmap">
-                  <div 
-                    className="absolute inset-0 bg-cover bg-center opacity-60" 
-                    style={{backgroundImage: "url('https://images.unsplash.com/photo-1574323347407-f5e1ad6d020b?ixlib=rb-4.0.3&auto=format&fit=crop&w=800&h=600')"}}
-                  ></div>
-                  <div className="absolute inset-0 heatmap-overlay opacity-60"></div>
-                  <div className="absolute top-4 right-4 bg-black/50 text-white px-2 py-1 rounded text-xs">
-                    NDVI Analysis
-                  </div>
-                  <div className="absolute bottom-4 left-4 right-4">
-                    <div className="bg-white/90 backdrop-blur-sm rounded-lg p-3">
-                      <div className="flex justify-between text-xs">
-                        <span className="flex items-center gap-1">
-                          <div className="w-2 h-2 bg-red-500 rounded-full"></div>
-                          Low (0.2-0.4)
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <div className="w-2 h-2 bg-yellow-500 rounded-full"></div>
-                          Medium (0.4-0.7)
-                        </span>
-                        <span className="flex items-center gap-1">
-                          <div className="w-2 h-2 bg-green-500 rounded-full"></div>
-                          High (0.7-1.0)
-                        </span>
-                      </div>
-                    </div>
-                  </div>
+                <div className="bg-muted/30 rounded-lg p-4 mb-4" data-testid="health-heatmap">
+                  <HealthHeatmap data={heatmapData} width={500} height={300} />
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">
@@ -231,6 +206,21 @@ export function AiAnalytics() {
         </TabsContent>
 
         <TabsContent value="sensors" className="space-y-6">
+          {/* NDVI Time Series */}
+          <Card className="mb-6">
+            <CardHeader>
+              <CardTitle className="flex items-center gap-2">
+                <TrendingUp className="h-5 w-5" />
+                NDVI Vegetation Index Trends
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              <div className="bg-muted/30 rounded-lg p-4" data-testid="ndvi-trends">
+                <NDVITimeSeries data={ndviData} width={700} height={250} />
+              </div>
+            </CardContent>
+          </Card>
+          
           <div className="grid lg:grid-cols-3 gap-6">
             {/* Soil Conditions */}
             <Card>

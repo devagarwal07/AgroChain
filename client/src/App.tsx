@@ -25,7 +25,21 @@ function Router() {
   const [currentPortal, setCurrentPortal] = useState<Portal>("consumer");
 
   const handlePortalChange = (portal: Portal) => {
+    // Set aria-busy on main content during portal transitions
+    const mainContent = document.getElementById('main-content');
+    if (mainContent) {
+      mainContent.setAttribute('aria-busy', 'true');
+    }
+    
     setCurrentPortal(portal);
+    
+    // Remove aria-busy after transition
+    setTimeout(() => {
+      const newMainContent = document.getElementById('main-content');
+      if (newMainContent) {
+        newMainContent.removeAttribute('aria-busy');
+      }
+    }, 100);
   };
 
   return (
@@ -35,39 +49,43 @@ function Router() {
         onPortalChange={handlePortalChange} 
       />
       
-      <div 
-        className={`portal-transition ${currentPortal === "consumer" ? "active" : "hidden"}`}
-        role="main"
-        aria-label="Consumer Portal"
-        id="consumer-main-content"
-      >
-        <ErrorBoundary>
-          <Suspense fallback={<LoadingSpinner text="Loading Consumer Portal..." />}>
-            <Switch>
-              <ProtectedRoute path="/" component={() => <ConsumerPortal />} />
-              <Route path="/auth" component={AuthPage} />
-              <Route component={NotFound} />
-            </Switch>
-          </Suspense>
-        </ErrorBoundary>
-      </div>
+      {currentPortal === "consumer" && (
+        <main 
+          className="portal-transition active"
+          aria-label="Consumer Portal"
+          id="main-content"
+          tabIndex={-1}
+        >
+          <ErrorBoundary>
+            <Suspense fallback={<LoadingSpinner text="Loading Consumer Portal..." />}>
+              <Switch>
+                <ProtectedRoute path="/" component={() => <ConsumerPortal />} />
+                <Route path="/auth" component={AuthPage} />
+                <Route component={NotFound} />
+              </Switch>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      )}
 
-      <div 
-        className={`portal-transition ${currentPortal === "ops" ? "active" : "hidden"}`}
-        role="main"
-        aria-label="Operations Console"
-        id="ops-main-content"
-      >
-        <ErrorBoundary>
-          <Suspense fallback={<LoadingSpinner text="Loading Operations Console..." />}>
-            <Switch>
-              <ProtectedRoute path="/" component={() => <OpsConsole />} />
-              <Route path="/auth" component={AuthPage} />
-              <Route component={NotFound} />
-            </Switch>
-          </Suspense>
-        </ErrorBoundary>
-      </div>
+      {currentPortal === "ops" && (
+        <main 
+          className="portal-transition active"
+          aria-label="Operations Console"
+          id="main-content"
+          tabIndex={-1}
+        >
+          <ErrorBoundary>
+            <Suspense fallback={<LoadingSpinner text="Loading Operations Console..." />}>
+              <Switch>
+                <ProtectedRoute path="/" component={() => <OpsConsole />} />
+                <Route path="/auth" component={AuthPage} />
+                <Route component={NotFound} />
+              </Switch>
+            </Suspense>
+          </ErrorBoundary>
+        </main>
+      )}
     </div>
   );
 }

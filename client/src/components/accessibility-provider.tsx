@@ -35,20 +35,30 @@ export function AccessibilityProvider({ children }: AccessibilityProviderProps) 
     }
   }, []);
 
-  // Screen reader announcement function
+  // Screen reader announcement function with persistent live region
   const announceToScreenReader = useCallback((message: string, priority: 'polite' | 'assertive' = 'polite') => {
-    const announcement = document.createElement('div');
-    announcement.setAttribute('aria-live', priority);
-    announcement.setAttribute('aria-atomic', 'true');
-    announcement.setAttribute('class', 'sr-only');
-    announcement.textContent = message;
+    const liveRegionId = `aria-live-${priority}`;
+    let liveRegion = document.getElementById(liveRegionId);
     
-    document.body.appendChild(announcement);
+    // Create persistent live region if it doesn't exist
+    if (!liveRegion) {
+      liveRegion = document.createElement('div');
+      liveRegion.id = liveRegionId;
+      liveRegion.setAttribute('aria-live', priority);
+      liveRegion.setAttribute('aria-atomic', 'true');
+      liveRegion.setAttribute('class', 'sr-only');
+      document.body.appendChild(liveRegion);
+    }
     
-    // Remove the announcement after a short delay
+    // Clear existing content and add new message
+    liveRegion.textContent = message;
+    
+    // Clear the message after a longer delay to ensure it's announced
     setTimeout(() => {
-      document.body.removeChild(announcement);
-    }, 1000);
+      if (liveRegion) {
+        liveRegion.textContent = '';
+      }
+    }, 3000);
   }, []);
 
   // Focus management for error handling
@@ -60,9 +70,9 @@ export function AccessibilityProvider({ children }: AccessibilityProviderProps) 
     }
   }, [announceToScreenReader]);
 
-  // Skip to content functionality
+  // Skip to content functionality - not needed with anchor-based skip links
   const skipToContent = useCallback(() => {
-    const mainContent = document.querySelector('main, [role="main"], #main-content') as HTMLElement;
+    const mainContent = document.querySelector('#main-content') as HTMLElement;
     if (mainContent) {
       mainContent.focus();
       mainContent.scrollIntoView({ behavior: 'smooth' });

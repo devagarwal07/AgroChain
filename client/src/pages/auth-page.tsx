@@ -119,24 +119,20 @@ export default function AuthPage() {
               <TabsTrigger 
                 value="login" 
                 data-testid="tab-login"
-                role="tab"
-                aria-selected={activeTab === "login"}
-                aria-controls="login-panel"
+                id="tab-login"
               >
                 Sign In
               </TabsTrigger>
               <TabsTrigger 
                 value="register" 
                 data-testid="tab-register"
-                role="tab"
-                aria-selected={activeTab === "register"}
-                aria-controls="register-panel"
+                id="tab-register"
               >
                 Register
               </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="login" id="login-panel" role="tabpanel" aria-labelledby="tab-login">
+            <TabsContent value="login">
               <Card>
                 <CardHeader>
                   <CardTitle>Welcome Back</CardTitle>

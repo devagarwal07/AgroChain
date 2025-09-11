@@ -57,7 +57,6 @@ export const AccessibleInput = forwardRef<HTMLInputElement, AccessibleInputProps
         <Input
           ref={ref}
           id={inputId}
-          aria-labelledby={inputId}
           aria-describedby={ariaDescribedBy}
           aria-invalid={error ? 'true' : 'false'}
           aria-required={required}
@@ -148,7 +147,6 @@ export function AccessibleSelect({
       >
         <SelectTrigger 
           id={selectId}
-          aria-labelledby={selectId}
           aria-describedby={ariaDescribedBy}
           aria-invalid={error ? 'true' : 'false'}
           aria-required={required}

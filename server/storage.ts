@@ -5,6 +5,8 @@ import createMemoryStore from "memorystore";
 
 const MemoryStore = createMemoryStore(session);
 
+type SessionStore = session.Store;
+
 export interface IStorage {
   // Users
   getUser(id: string): Promise<User | undefined>;
@@ -39,7 +41,7 @@ export interface IStorage {
   getFarmAnalytics(farmerId: string): Promise<FarmAnalytics[]>;
   createFarmAnalytics(analytics: Omit<FarmAnalytics, 'id' | 'analysisDate'>): Promise<FarmAnalytics>;
 
-  sessionStore: session.SessionStore;
+  sessionStore: SessionStore;
 }
 
 export class MemStorage implements IStorage {
@@ -49,7 +51,7 @@ export class MemStorage implements IStorage {
   private deliveries: Map<string, Delivery>;
   private chatMessages: Map<string, ChatMessage>;
   private farmAnalytics: Map<string, FarmAnalytics>;
-  public sessionStore: session.SessionStore;
+  public sessionStore: SessionStore;
 
   constructor() {
     this.users = new Map();
@@ -79,6 +81,10 @@ export class MemStorage implements IStorage {
     const user: User = { 
       ...insertUser, 
       id,
+      role: insertUser.role || "farmer",
+      email: insertUser.email || null,
+      farmName: insertUser.farmName || null,
+      location: insertUser.location || null,
       createdAt: new Date(),
     };
     this.users.set(id, user);
@@ -108,6 +114,8 @@ export class MemStorage implements IStorage {
     const lot: ProduceLot = {
       ...lotData,
       id,
+      unit: lotData.unit || "lbs",
+      qualityReport: lotData.qualityReport || null,
       qrCode,
       blockchainHash,
       status: "registered",
@@ -178,8 +186,12 @@ export class MemStorage implements IStorage {
     const delivery: Delivery = {
       ...deliveryData,
       id,
+      driverId: deliveryData.driverId || null,
+      currentLocation: null,
+      route: null,
       status: "pending",
-      route: [],
+      estimatedArrival: null,
+      actualArrival: null,
       createdAt: new Date(),
     };
     this.deliveries.set(id, delivery);

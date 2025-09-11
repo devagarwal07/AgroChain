@@ -4,7 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
-import { QrScanner } from "@/components/qr-scanner";
+import { QrScanner } from "../components/qr-scanner";
 import { useAuth } from "@/hooks/use-auth";
 import { ProduceLot } from "@shared/schema";
 import { 
@@ -267,7 +267,7 @@ export default function ConsumerPortal() {
       {showQrScanner && (
         <QrScanner 
           onClose={() => setShowQrScanner(false)}
-          onScan={(data) => {
+          onScan={(data: string) => {
             console.log("QR Code scanned:", data);
             setShowQrScanner(false);
           }}

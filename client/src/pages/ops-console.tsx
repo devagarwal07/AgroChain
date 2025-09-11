@@ -3,11 +3,11 @@ import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { RealTimeMap } from "@/components/real-time-map";
-import { BiddingTable } from "@/components/bidding-table";
-import { ChatInterface } from "@/components/chat-interface";
-import { AiAnalytics } from "@/components/ai-analytics";
-import { ProduceRegistry } from "@/components/produce-registry";
+import { RealTimeMap } from "../components/real-time-map";
+import { BiddingTable } from "../components/bidding-table";
+import { ChatInterface } from "../components/chat-interface";
+import { AiAnalytics } from "../components/ai-analytics";
+import { ProduceRegistry } from "../components/produce-registry";
 import { useAuth } from "@/hooks/use-auth";
 import { ProduceLot, Delivery } from "@shared/schema";
 import { 

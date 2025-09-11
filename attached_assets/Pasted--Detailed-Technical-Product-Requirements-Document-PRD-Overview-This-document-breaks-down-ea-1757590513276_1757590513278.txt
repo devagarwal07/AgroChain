@@ -1,0 +1,225 @@
+# Detailed Technical Product Requirements Document (PRD)
+
+## Overview  
+This document breaks down each core functionality of the blockchain-based farm-to-consumer traceability platform, specifying the exact technologies, frameworks, libraries, hardware components, and external services required.
+
+***
+
+## 1. Produce Registration & Metadata Management  
+
+### 1.1 Functionality  
+- Farmers register new produce lots, attaching quality reports and farm metadata (geolocation, crop type, harvest date).
+
+### 1.2 Technology Stack  
+- Smart Contracts:  
+  - Solidity (v0.8.x)  
+  - ProduceRegistry.sol (Lot struct, registerLot, getLot)  
+- Blockchain Network:  
+  - Private Ethereum network (Geth or Besu)  
+  - OR Hyperledger Fabric v2.x  
+- Off-Chain Storage:  
+  - IPFS (go-ipfs v0.19.x) for large JSON and binary quality reports  
+  - MongoDB (v6.x) for metadata indexing  
+
+### 1.3 Libraries & Tools  
+- Web3.js (v1.8.x) or Ethers.js (v6.x) for contract interactions  
+- IPFS HTTP client (js-ipfs-http-client v59.x)  
+- Mongoose (v7.x) ODM in Node.js  
+- JSON-Schema validation via AJV (v8.x)  
+
+### 1.4 Infrastructure  
+- Docker images for IPFS daemon, MongoDB, and Ethereum nodes  
+- Kubernetes StatefulSets for persistent storage  
+- GitHub Actions for CI: compile & deploy contracts, run tests  
+
+***
+
+## 2. GPS-Enabled Real-Time Tracking  
+
+### 2.1 Functionality  
+- Each logistics truck streams latitude/longitude to the platform.  
+- Real-time updates are visualized on an interactive map.
+
+### 2.2 Hardware Components  
+- GPS Module: u-blox NEO-6M or Quectel L76 (UART interface)  
+- Cellular Modem: SIM7600 series (4G LTE) or Quectel EC25 (NB-IoT fallback)  
+- Microcontroller: STM32F4 series or ESP32 (Wi-Fi + BLE)  
+- Power: 7.4 V Li-ion battery pack with solar trickle charger (optional)  
+
+### 2.3 Firmware & Protocols  
+- Firmware in C using FreeRTOS (v10.x)  
+- MQTT protocol over TLS 1.2 to broker (Eclipse Mosquitto v2.x)  
+- JSON payload structure: `{truckId, lat, lon, timestamp, status}`  
+
+### 2.4 Backend Services  
+- MQTT Broker: Eclipse Mosquitto  
+- GPS Ingest Service (Node.js v18.x):  
+  - mqtt.js (v4.x) client  
+  - Redis (v7.x) for caching latest positions  
+  - Batch writes to Blockchain Connector via Kafka (v3.x) or RabbitMQ (v3.x)  
+
+***
+
+## 3. Real-Time Map Visualization  
+
+### 3.1 Functionality  
+- Web/mobile map showing live truck positions, smooth marker animation, geofencing alerts.
+
+### 3.2 Frontend  
+- Web: React.js (v18.x) + Redux (v8.x)  
+  - Google Maps JavaScript API v3 or Mapbox GL JS v2.x  
+  - socket.io-client (v4.x) for real-time updates  
+  - lodash.debounce for efficient map updates  
+- Mobile: React Native (v0.73.x)  
+  - react-native-maps (v1.4.x) with Google Maps SDK  
+  - @react-native-community/geolocation for device location  
+  - socket.io-client (v4.x)  
+
+### 3.3 Backend Mapping Service  
+- Node.js microservice exposing WebSocket (Socket.IO v4.x)  
+- Subscribes to Redis pub/sub channel for GPS updates  
+- Applies geofencing logic using Turf.js (v6.x)  
+
+***
+
+## 4. Decentralized Marketplace & Bidding System  
+
+### 4.1 Functionality  
+- Farmers list produce; buyers place bids; highest bid wins; escrow managed on-chain.
+
+### 4.2 Smart Contracts  
+- BiddingContract.sol (placeBid, settleBid, refund logic)  
+- DeliveryContract.sol for delivery confirmation and payments  
+
+### 4.3 Backend Services  
+- Bidding Engine (Node.js v18.x + Express v4.x):  
+  - REST API endpoints: `/lots`, `/lots/:id/bids`, `/lots/:id/settle`  
+  - Sequelize ORM (v6.x) with PostgreSQL (v15.x) for off-chain audit logs  
+  - Web3.js/Ethers.js for on-chain bid placement and settlement  
+- Escrow Monitoring Service: monitors pending settlements and retries failed transactions  
+
+***
+
+## 5. AI-Driven Farm Health & Yield Prediction  
+
+### 5.1 Functionality  
+- Generates NDVI heatmaps and yield estimates from satellite imagery and soil sensors.
+
+### 5.2 Data Sources  
+- Satellite Imagery: Sentinel-2 via AWS Open Data or Google Earth Engine API  
+- Soil Sensors: LoRaWAN gateways (The Things Network) forwarding to MQTT broker  
+
+### 5.3 Analytics Pipeline  
+- ETL: Apache Airflow (v2.x) scheduled DAGs to ingest imagery and sensor data  
+- Model Training & Inference:  
+  - Python 3.10 environment  
+  - TensorFlow v2.x or PyTorch v2.x  
+  - scikit-learn (v1.x) for data preprocessing  
+- Storage:  
+  - MongoDB for metadata and prediction results  
+  - IPFS for heatmap images (GeoTIFF)  
+
+### 5.4 API & Dashboard  
+- FastAPI (v0.95.x) serving prediction endpoints (`/predict`, `/heatmap`)  
+- Frontend: integrated into Farmer Web Portal with D3.js (v7.x) for visualization  
+
+***
+
+## 6. Post-Bid Chat & Negotiation  
+
+### 6.1 Functionality  
+- Encrypted messaging channel between farmer and buyer after bid acceptance.
+
+### 6.2 Technology  
+- WebSocket server: Socket.IO (v4.x) with built-in namespace per lot  
+- Encryption: libsodium via TweetNaCl.js (v1.x) for E2E encryption of message payloads  
+- Database: MongoDB collection for chat logs, storing ciphertext and metadata  
+- Notifications: Firebase Cloud Messaging (FCM) for mobile push alerts  
+
+***
+
+## 7. QR Code Generation & Consumer Traceability  
+
+### 7.1 Functionality  
+- Generates a unique QR code per lot linking to an on-chain transaction view.
+
+### 7.2 Libraries & Services  
+- QR Code generator:  
+  - Node.js library `qrcode` (v1.x)  
+  - Batch generation and printing integration via Zebra SDK for label printers  
+- Transaction Viewer Webpage: React.js static site fetching on-chain data via Web3.js/Ethers.js  
+
+***
+
+## 8. Role-Based Access Control & KYC  
+
+### 8.1 Functionality  
+- Assign and enforce user roles; verify identities.
+
+### 8.2 Technology  
+- Identity Management: Keycloak (v21.x) for OAuth2.0/OpenID Connect  
+- DID Integration (optional): Hyperledger Indy SDK  
+- AccessControl.sol smart contract for on-chain role queries  
+- API Gateway policy (NGINX or Kong) enforcing JWT validation  
+
+***
+
+## 9. Authentication, Authorization & API Gateway  
+
+### 9.1 Functionality  
+- Secure entry point for all services with rate limiting and TLS termination.
+
+### 9.2 Technology  
+- NGINX (v1.24.x) or Kong Gateway (v3.x)  
+- LetsEncrypt for TLS certificates  
+- Rate limiting with NGINX module or Kong plugin  
+- JWT validation plugin pointing to Keycloak JWKS endpoint  
+
+***
+
+## 10. Platform Infrastructure & DevOps  
+
+### 10.1 Containerization & Orchestration  
+- Docker (v24.x) for service packaging  
+- Kubernetes (v1.28.x) on AWS EKS / GCP GKE / on-prem  
+- Helm (v3.x) charts for deployment templates  
+
+### 10.2 CI/CD & Testing  
+- GitHub Actions workflows:  
+  - Lint & unit tests for smart contracts (Truffle v5.x or Hardhat v2.x)  
+  - Integration tests for REST and WebSocket APIs  
+  - Helm chart validation with kubeval  
+
+### 10.3 Monitoring & Logging  
+- Prometheus (v2.x) for metrics scraping  
+- Grafana (v10.x) dashboards for system health  
+- ELK Stack: Elasticsearch (v8.x), Logstash, Kibana for log aggregation  
+
+### 10.4 Security & Secrets  
+- HashiCorp Vault (v1.x) for DB credentials and private keys  
+- Kubernetes Secrets encrypted with Sealed Secrets  
+- Network policies and PodSecurityPolicies for least-privilege  
+
+***
+
+## 11. Non-Functional Considerations  
+
+- **Scalability:**  
+  - Autoscaling GPU nodes for AI inference  
+  - Horizontal pod autoscaling for Node.js microservices  
+
+- **Performance:**  
+  - Redis caching for low-latency reads  
+  - Batch blockchain writes via sidecar service  
+
+- **Reliability & Availability:**  
+  - Multi-AZ Kubernetes clusters  
+  - Circuit breakers (Istio or Envoy) for service resiliency  
+
+- **Cost Optimization:**  
+  - Spot instances for non-critical workloads  
+  - Layer-2 batching (e.g., Polygon or Optimism) for gas savings  
+
+***
+
+This detailed breakdown ensures every functionality is backed by a fully specified technology stack, making implementation, testing, and deployment highly predictable and efficient.

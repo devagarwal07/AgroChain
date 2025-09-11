@@ -1,0 +1,186 @@
+# Frontend Product Requirements Document (PRD)
+
+Version: 1.0  
+Date: 2025-09-10  
+Ownership: Frontend / Design System  
+Scope Apps: Consumer (Customer) Portal (`frontends/consumer-portal`), Ops Console (`frontends/ops-console`), Shared UI Package (`packages/ui`)
+
+---
+## 1. Executive Summary
+Two React-based portals (Next.js consumer-facing, Vite ops console) required visual cohesion, accessibility, performance, and a maintainable design foundation. Work completed established a shared design token layer, component primitives, multi‑theme support (including dark mode), accessibility upgrades, and initial performance optimizations (critical CSS split). This PRD codifies current state, requirements implemented, gaps, and roadmap.
+
+## 2. Objectives & Goals
+| Goal | Description | Status |
+|------|-------------|--------|
+| Visual Consistency | Unify look & feel across portals with shared tokens | Achieved (tokens shared) |
+| Reusable System | Create `@sih/ui` package for primitives | Achieved (initial primitives) |
+| Theming | Support light, minimal, dark modes | Achieved (manual cycle) |
+| Accessibility | Focus rings, contrast, reduced motion | Achieved (baseline) |
+| Performance | Faster FCP via critical CSS split | Achieved (Ops Console) |
+| Extensibility | MUI theme bridge for console | Achieved (palette + overrides) |
+| Maintainability | Deduplicate style assets | In Progress (tokens unified; further cleanup pending) |
+
+## 3. In Scope
+* Shared design tokens (color, spacing, radius, shadows, motion, focus rings).
+* Primitive components: Button, Card, Badge, FormField (baseline API).
+* Multi-theme (agro/default, minimal variant styling, dark) with class-based toggling.
+* MUI integration (Ops Console) mapping CSS variables → MUI palette & component overrides.
+* Accessibility enhancements (focus, contrast, reduced motion, semantic status badges).
+* Performance improvements: critical CSS extraction, async non-critical stylesheet load.
+* Token consumption by both portals (now via relative import pending build export).
+
+## 4. Out of Scope (Current Phase)
+* Automated theme “auto” (prefers-color-scheme) selection.
+* Advanced component set (Modal, Tabs, Table abstraction, Toast, Pagination).
+* Design token build pipeline (style-dictionary, hashed outputs) & CSS variable fallback generation.
+* Internationalization integration into design system (only consumer portal uses i18n now).
+* Comprehensive visual regression or accessibility CI automation.
+* Full Storybook / documentation site.
+
+## 5. Current Architecture Overview
+| Layer | Implementation | Notes |
+|-------|----------------|-------|
+| Tokens | `packages/ui/src/tokens.css` | Dark overrides via `.theme-dark` scope. |
+| Theming Ops Console | Body class + MUI theme sync event (`ops-theme-change`) | Tri-mode cycle. |
+| Theming Consumer Portal | Static (light) currently | Imports shared tokens; no dark toggle yet. |
+| Components | Primitives in `@sih/ui` + legacy CSS classes | Ops Console not yet refactored to consume all primitives. |
+| Performance | `critical.css` + lazy `styles.css` (ops console) | Consumer portal still monolithic CSS. |
+| Accessibility | Focus ring tokens + reduced motion media | Partial; form labeling improvement backlog. |
+
+## 6. Implemented Requirements (Detailed)
+### 6.1 Design Tokens
+* Color palettes (primary, accent, sun, gray scale, semantic states success/warning/error).
+* Spacing scale: 1,2,3,4,6,8,12,16.
+* Radii: sm, md, lg, xl; Shadows: sm–xl.
+* Motion: `--ease-out`, `--transition-fast`, `--transition-med` + reduced motion adaptation.
+* Focus: layered halo `--focus-ring` & inset variant.
+* Dark mode variable overrides.
+
+### 6.2 Theming & Modes
+* `ThemeToggle` cycles agro → minimal → dark (ops console).
+* MUI theme builder reads computed CSS vars → palette + components.
+* Dark mode overrides both base CSS and MUI palette.
+
+### 6.3 Component Primitives (`@sih/ui`)
+| Component | Features | Gaps |
+|-----------|----------|------|
+| Button | variant/size/loading/icon slot (class mapping) | Variants for danger/success/warning not yet formalized as first-class props |
+| Card | Interactive hover variant | Layout tokens for header/footer not abstracted |
+| Badge | Status color mapping | ARIA role mapping improvements |
+| FormField | Label + error state wrapper | Accessibility (id linking) enforcement, description slot |
+
+### 6.4 Accessibility
+* High-contrast focus rings across interactive elements.
+* Dark-mode contrast adjustments (status badges, alerts, header text).
+* Reduced motion: disables transitions & spinner animation if user preference set.
+* Pending: Color contrast automated audit, form control association, skip-link adoption in consumer portal.
+
+### 6.5 Performance
+* Critical CSS file for ops console (layout, header, buttons) preloaded at startup.
+* Non-critical large stylesheet asynchronously loaded.
+* Pending: Font preloading, route-level code splitting metrics, consumer portal critical subset extraction.
+
+### 6.6 Duplication Removal
+* Removed token duplication across portals—central token source imported.
+* Removed redundant button + body base rules in secondary stylesheet.
+* Pending: Purge CSS utilities unused (potential PurgeCSS / lightningcss integration), align consumer portal hero/layout into shared abstractions.
+
+## 7. User Stories
+1. As an operator, I can switch between light, minimal, and dark themes without reloading so I can adapt to environment (✅ implemented).
+2. As a visually impaired user, I can see clear focus indication on all actionable elements (✅ implemented baseline).
+3. As a developer, I can add a new button variant using shared tokens in under 5 minutes (⚠ variant prop API needs extension for semantic variants).
+4. As a performance engineer, I want the first paint to render header & navigation instantly (✅ critical CSS for ops console; ❌ consumer portal missing).
+5. As a designer, I want consistent spacing & typography scales across both portals (✅ tokens unified; ❌ typography display font optional usage standardization).
+
+## 8. Non-Functional Requirements
+| Category | Requirement | Status |
+|----------|-------------|--------|
+| Accessibility | All interactive elements pass focus visibility & contrast AA | Partial (AA for major components) |
+| Performance | Ops Console FCP improvement vs baseline (target < 1.2s local) | Preliminary (no metrics logged) |
+| Maintainability | Single token source; no divergent color hardcodes | Achieved (tokens central) |
+| Theming | Adding new theme requires only variable overrides, no component rewrites | Achieved conceptually |
+| Bundle Size | Shared primitives should not significantly inflate consumer portal bundle (< +10kb gzip) | Unmeasured |
+
+## 9. KPIs / Metrics (to Instrument)
+* FCP & LCP for both portals (Web Vitals logging stub).
+* CSS payload (critical vs total) size delta per release.
+* Dark mode adoption rate (localStorage counts).
+* Accessibility automated audit score (axe / Lighthouse) ≥ 90.
+* Design token drift incidents (should be zero regressions per release).
+
+## 10. Dependencies
+* React 18, Next.js 14, Vite 5.
+* MUI (Ops Console only) for advanced component ecosystem.
+* `@sih/ui` internal package (must be built & exported cleanly for production token import—build step enhancement pending).
+
+## 11. Risks & Mitigations
+| Risk | Impact | Mitigation |
+|------|--------|------------|
+| Relative token CSS imports may break packaging | Build failures | Add export mapping & copy tokens to `dist/` |
+| Drift between MUI palette and CSS variables | Visual mismatch | Add unit test that compares palette values to computed CSS vars |
+| Accessibility regressions unnoticed | Compliance / UX debt | Integrate axe-core CI + PR gate |
+| Growing custom CSS vs primitives | Maintenance cost | Enforce lint rule: prefer @sih/ui components |
+| Critical CSS manually curated | Staleness | Script to diff usage + generate subset |
+
+## 12. Release / Rollout Plan
+Phase | Actions | Status
+------|---------|-------
+Phase 1 | Token centralization, dark mode, focus, performance split | Complete
+Phase 2 | Component migration (ops console pages → primitives) | Pending
+Phase 3 | Consumer portal dark mode + critical CSS | Pending
+Phase 4 | Build token pipeline + Storybook documentation | Pending
+Phase 5 | Auto theme mode + metrics instrumentation + CI accessibility | Pending
+
+## 13. Backlog / Open Items
+Priority (H/M/L) | Item | Notes
+-----------------|------|------
+H | Add build export for `tokens.css` (dist) | Enables clean `@sih/ui/tokens.css` import
+H | Migrate ops console Buttons/Badges to primitives | Reduce duplicate CSS maintenance
+H | Add dark mode toggle & theme sync in consumer portal | Feature parity
+M | Implement prefers-color-scheme auto mode + toggle cycle (Auto / Light / Dark) | Extend ThemeToggle
+M | Create Table primitive & unify table styling | Replace raw table classes
+M | Add axe + Lighthouse CI checks | Guard accessibility/performance
+M | Storybook for primitives + tokens docs | Developer onboarding
+L | Style dictionary or build script to output JSON tokens for future native apps | Future expansion
+L | Typography scale rationalization (display vs body) | Consistency
+
+## 14. Acceptance Criteria (Current Release Scope)
+ID | Criterion | Met
+---|----------|----
+AC1 | Single token source consumed by both portals | ✅
+AC2 | Ops console theme toggle includes dark mode & updates MUI | ✅
+AC3 | High-contrast focus ring visible on keyboard navigation | ✅ (core controls)
+AC4 | Reduced motion preference honored | ✅ (animations/transforms)
+AC5 | Critical CSS split reduces initial CSS bytes vs previous monolith | ✅ (qualitatively; quantify later)
+
+## 15. Implementation Notes
+* `ops-theme-change` custom event bridges body class theme -> MUI theme rebuild.
+* Focus ring uses layered box-shadow; avoids layout shift vs outline.
+* Dark mode relies on variable overrides rather than separate stylesheet → minimal duplication.
+* Critical CSS chosen by heuristic (above-the-fold layout + nav). A build analyzer could refine this.
+
+## 16. Future Enhancements (Conceptual)
+* Dynamic token theming via CSS `@layer` with design token build pipeline.
+* Motion token expansion (slow, micro-interaction curve variants).
+* Color adaptive algorithmic blending for dark mode (reduce manual overrides).
+* Self-hosted font subset generation for reduced layout shift.
+
+## 17. Appendices
+### A. Theme Mode Matrix (Key Surfaces)
+Surface | Light | Dark
+--------|-------|-----
+Background | gradient (primary-50/gray-50) | gradient (gray-900→gray-800)
+Card | #fff + shadow-lg | #1e211e + shadow-md
+Primary Button | primary-600 → hover primary-700 | same (ensures brand consistency)
+Status Badge Delivered | success-100 / success-500 | success-100 / success-500 (contrast OK)
+Focus Ring | primary-100 + primary-500 halo | rgba green layered halo
+
+### B. Token Snapshot (Selected)
+Token | Value (Light) | Value (Dark override)
+------|--------------|-----------------------
+--primary-600 | #2b8a3e | #37b350
+--gray-900 | #141714 | #f8faf8
+--focus-ring | 0 0 0 3px primary-100, 0 0 0 5px primary-500 | 0 0 0 3px rgba(55,179,80,.35), 0 0 0 5px rgba(55,179,80,.65)
+
+---
+End of Document

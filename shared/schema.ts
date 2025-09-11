@@ -118,6 +118,12 @@ export const insertChatMessageSchema = createInsertSchema(chatMessages).pick({
   encryptedContent: z.string().max(5000, "Message content too large"),
 });
 
+// GPS Location validation schema
+export const locationUpdateSchema = z.object({
+  lat: z.number().min(-90, "Latitude must be >= -90").max(90, "Latitude must be <= 90"),
+  lng: z.number().min(-180, "Longitude must be >= -180").max(180, "Longitude must be <= 180"),
+});
+
 // Types
 export type InsertUser = z.infer<typeof insertUserSchema>;
 export type User = typeof users.$inferSelect;

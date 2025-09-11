@@ -116,6 +116,115 @@ export class MemStorage implements IStorage {
     testUsers.forEach(user => {
       this.users.set(user.id, user);
     });
+
+    // Create test produce lots
+    const testProduceLots = [
+      {
+        id: "lot1-id",
+        farmerId: "farmer1-id",
+        produceType: "Organic Tomatoes",
+        quantity: "150",
+        unit: "lbs",
+        qualityGrade: "Premium",
+        harvestDate: new Date("2025-09-08"),
+        location: { lat: 42.3601, lng: -71.0589 }, // Boston area
+        qualityReport: { pesticides: "none", organic: true, freshness: 95 },
+        qrCode: "QR-LOT1TEST",
+        blockchainHash: "0x1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b",
+        status: "sold",
+        createdAt: new Date("2025-09-08T10:00:00Z"),
+      },
+      {
+        id: "lot2-id",
+        farmerId: "farmer1-id",
+        produceType: "Fresh Spinach",
+        quantity: "80",
+        unit: "lbs",
+        qualityGrade: "Grade A",
+        harvestDate: new Date("2025-09-09"),
+        location: { lat: 42.3736, lng: -71.1097 }, // Cambridge area
+        qualityReport: { pesticides: "minimal", organic: false, freshness: 92 },
+        qrCode: "QR-LOT2TEST",
+        blockchainHash: "0x2b3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c",
+        status: "sold",
+        createdAt: new Date("2025-09-09T08:30:00Z"),
+      },
+      {
+        id: "lot3-id",
+        farmerId: "farmer1-id",
+        produceType: "Sweet Corn",
+        quantity: "200",
+        unit: "lbs",
+        qualityGrade: "Premium",
+        harvestDate: new Date("2025-09-10"),
+        location: { lat: 42.3584, lng: -71.0636 }, // Boston Financial District
+        qualityReport: { pesticides: "none", organic: true, freshness: 98 },
+        qrCode: "QR-LOT3TEST",
+        blockchainHash: "0x3c4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d",
+        status: "delivered",
+        createdAt: new Date("2025-09-10T06:15:00Z"),
+      }
+    ];
+
+    testProduceLots.forEach(lot => {
+      this.produceLots.set(lot.id, lot);
+    });
+
+    // Create test deliveries with different statuses and locations
+    const now = new Date();
+    const testDeliveries = [
+      {
+        id: "delivery1-id",
+        lotId: "lot1-id",
+        truckId: "TRUCK-001",
+        driverId: null,
+        currentLocation: { lat: 42.3505, lng: -71.0709 }, // Moving through Boston
+        route: [
+          { lat: 42.3601, lng: -71.0589, timestamp: new Date(now.getTime() - 120000).toISOString() }, // 2 min ago
+          { lat: 42.3553, lng: -71.0640, timestamp: new Date(now.getTime() - 60000).toISOString() },  // 1 min ago
+          { lat: 42.3505, lng: -71.0709, timestamp: now.toISOString() }  // current
+        ],
+        status: "in_transit",
+        estimatedArrival: new Date(now.getTime() + 900000), // 15 minutes from now
+        actualArrival: null,
+        createdAt: new Date(now.getTime() - 1800000), // 30 min ago
+      },
+      {
+        id: "delivery2-id",
+        lotId: "lot2-id",
+        truckId: "TRUCK-002",
+        driverId: null,
+        currentLocation: { lat: 42.3736, lng: -71.1097 }, // Still at pickup location
+        route: [
+          { lat: 42.3736, lng: -71.1097, timestamp: new Date(now.getTime() - 300000).toISOString() } // 5 min ago
+        ],
+        status: "pending",
+        estimatedArrival: new Date(now.getTime() + 1800000), // 30 minutes from now
+        actualArrival: null,
+        createdAt: new Date(now.getTime() - 900000), // 15 min ago
+      },
+      {
+        id: "delivery3-id",
+        lotId: "lot3-id",
+        truckId: "TRUCK-003",
+        driverId: null,
+        currentLocation: { lat: 42.3584, lng: -71.0636 }, // Arrived at destination
+        route: [
+          { lat: 42.3601, lng: -71.0589, timestamp: new Date(now.getTime() - 1800000).toISOString() }, // 30 min ago
+          { lat: 42.3590, lng: -71.0600, timestamp: new Date(now.getTime() - 1200000).toISOString() }, // 20 min ago
+          { lat: 42.3587, lng: -71.0620, timestamp: new Date(now.getTime() - 600000).toISOString() },  // 10 min ago
+          { lat: 42.3584, lng: -71.0636, timestamp: new Date(now.getTime() - 300000).toISOString() }   // 5 min ago
+        ],
+        status: "delivered",
+        estimatedArrival: new Date(now.getTime() - 600000), // was 10 min ago
+        actualArrival: new Date(now.getTime() - 300000), // delivered 5 min ago
+        createdAt: new Date(now.getTime() - 2400000), // 40 min ago
+      }
+    ];
+
+    testDeliveries.forEach(delivery => {
+      this.deliveries.set(delivery.id, delivery);
+    });
   }
 
 

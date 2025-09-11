@@ -27,6 +27,28 @@ export function RealTimeMap({ deliveries }: RealTimeMapProps) {
     return unsubscribe;
   }, [subscribe]);
 
+  // Convert GPS coordinates to pixel positions on the map
+  // For Boston area coordinates (rough bounding box)
+  const convertGPSToPixels = (lat: number, lng: number, containerWidth: number = 100, containerHeight: number = 100) => {
+    // Boston area bounding box
+    const bounds = {
+      north: 42.40,
+      south: 42.30,
+      east: -71.00,
+      west: -71.15
+    };
+    
+    // Convert lat/lng to percentage of container
+    const xPercent = ((lng - bounds.west) / (bounds.east - bounds.west)) * containerWidth;
+    const yPercent = ((bounds.north - lat) / (bounds.north - bounds.south)) * containerHeight;
+    
+    // Clamp values to stay within container bounds
+    return {
+      x: Math.max(0, Math.min(containerWidth, xPercent)),
+      y: Math.max(0, Math.min(containerHeight, yPercent))
+    };
+  };
+
   const getStatusIcon = (status: string) => {
     switch (status) {
       case "in_transit":
@@ -69,18 +91,43 @@ export function RealTimeMap({ deliveries }: RealTimeMapProps) {
               {/* Map visualization placeholder */}
               <div className="absolute inset-0 bg-gradient-to-br from-primary/10 to-secondary/10 opacity-30"></div>
               
-              {/* Truck markers */}
-              {mapData.slice(0, 3).map((delivery, index) => (
-                <div
-                  key={delivery.id}
-                  className={`absolute w-3 h-3 bg-primary rounded-full map-marker shadow-lg`}
-                  style={{
-                    top: `${20 + index * 30}%`,
-                    left: `${15 + index * 25}%`,
-                  }}
-                  data-testid={`marker-${delivery.id}`}
-                ></div>
-              ))}
+              {/* GPS-based truck markers */}
+              {mapData.filter(delivery => delivery.currentLocation).map((delivery) => {
+                const position = convertGPSToPixels(
+                  delivery.currentLocation!.lat, 
+                  delivery.currentLocation!.lng
+                );
+                return (
+                  <div
+                    key={delivery.id}
+                    className={`absolute z-10 transition-all duration-1000 ease-in-out`}
+                    style={{
+                      top: `${position.y}%`,
+                      left: `${position.x}%`,
+                      transform: 'translate(-50%, -50%)', // Center the marker
+                    }}
+                    data-testid={`marker-${delivery.id}`}
+                  >
+                    {/* Truck icon with status indicator */}
+                    <div className="relative">
+                      <div className={`w-4 h-4 rounded-full shadow-lg border-2 border-white ${
+                        delivery.status === "in_transit" 
+                          ? "bg-blue-500 animate-pulse" 
+                          : delivery.status === "delivered"
+                          ? "bg-green-500"
+                          : "bg-gray-400"
+                      }`}>
+                        <Truck className="w-2 h-2 text-white absolute top-0.5 left-0.5" />
+                      </div>
+                      {/* Location tooltip */}
+                      <div className="absolute bottom-full mb-2 left-1/2 transform -translate-x-1/2 bg-black/80 text-white text-xs px-2 py-1 rounded whitespace-nowrap pointer-events-none opacity-0 hover:opacity-100 transition-opacity">
+                        {delivery.truckId}<br/>
+                        {delivery.currentLocation!.lat.toFixed(4)}, {delivery.currentLocation!.lng.toFixed(4)}
+                      </div>
+                    </div>
+                  </div>
+                );
+              })}
               
               {/* Route lines */}
               <svg className="absolute inset-0 w-full h-full">
@@ -102,12 +149,30 @@ export function RealTimeMap({ deliveries }: RealTimeMapProps) {
                 />
               </svg>
               
-              <div className="absolute inset-0 flex items-center justify-center">
-                <div className="text-center text-muted-foreground">
-                  <MapPin className="mx-auto h-12 w-12 mb-2" />
-                  <p className="font-medium">Interactive Map Integration</p>
-                  <p className="text-sm">Google Maps / Mapbox GL JS</p>
+              {/* Map legend and info */}
+              <div className="absolute bottom-4 left-4 bg-white/90 dark:bg-black/90 rounded p-2 text-xs">
+                <div className="font-medium mb-2">Live GPS Tracking</div>
+                <div className="space-y-1">
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 bg-blue-500 rounded-full animate-pulse"></div>
+                    <span>In Transit</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 bg-green-500 rounded-full"></div>
+                    <span>Delivered</span>
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <div className="w-2 h-2 bg-gray-400 rounded-full"></div>
+                    <span>Pending</span>
+                  </div>
                 </div>
+              </div>
+              
+              {/* Coordinate display */}
+              <div className="absolute top-4 right-4 bg-white/90 dark:bg-black/90 rounded p-2 text-xs">
+                <div className="font-medium mb-1">Boston Area</div>
+                <div>42.30°N - 42.40°N</div>
+                <div>71.00°W - 71.15°W</div>
               </div>
             </div>
           </CardContent>
@@ -138,15 +203,25 @@ export function RealTimeMap({ deliveries }: RealTimeMapProps) {
                     <p className="text-sm text-muted-foreground mb-2">
                       Lot ID: {delivery.lotId.substring(0, 8)}...
                     </p>
-                    <div className="flex items-center text-xs text-muted-foreground">
-                      {getStatusIcon(delivery.status)}
-                      <span className="ml-1">
-                        {delivery.status === "delivered" && delivery.actualArrival
-                          ? `Completed: ${new Date(delivery.actualArrival).toLocaleTimeString()}`
-                          : delivery.estimatedArrival
-                          ? `ETA: ${new Date(delivery.estimatedArrival).toLocaleTimeString()}`
-                          : "Scheduled"}
-                      </span>
+                    <div className="space-y-1">
+                      <div className="flex items-center text-xs text-muted-foreground">
+                        {getStatusIcon(delivery.status)}
+                        <span className="ml-1">
+                          {delivery.status === "delivered" && delivery.actualArrival
+                            ? `Completed: ${new Date(delivery.actualArrival).toLocaleTimeString()}`
+                            : delivery.estimatedArrival
+                            ? `ETA: ${new Date(delivery.estimatedArrival).toLocaleTimeString()}`
+                            : "Scheduled"}
+                        </span>
+                      </div>
+                      {delivery.currentLocation && (
+                        <div className="text-xs text-muted-foreground flex items-center">
+                          <MapPin className="h-3 w-3 mr-1" />
+                          <span>
+                            {delivery.currentLocation.lat.toFixed(4)}, {delivery.currentLocation.lng.toFixed(4)}
+                          </span>
+                        </div>
+                      )}
                     </div>
                   </div>
                 ))

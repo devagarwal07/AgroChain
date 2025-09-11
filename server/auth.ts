@@ -13,6 +13,13 @@ declare global {
   }
 }
 
+// Extend session data interface for CSRF token
+declare module 'express-session' {
+  interface SessionData {
+    csrfToken: string;
+  }
+}
+
 const scryptAsync = promisify(scrypt);
 
 async function hashPassword(password: string) {

@@ -3,7 +3,7 @@ import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
-import { insertProduceLotSchema, insertBidSchema, insertDeliverySchema, insertChatMessageSchema } from "@shared/schema";
+import { insertProduceLotSchema, insertBidSchema, insertDeliverySchema, insertChatMessageSchema, locationUpdateSchema } from "@shared/schema";
 
 export function registerRoutes(app: Express): Server {
   // Setup authentication
@@ -31,6 +31,34 @@ export function registerRoutes(app: Express): Server {
       }
       next();
     };
+  };
+
+  // Middleware to check delivery location update authorization
+  const requireDeliveryAccess = async (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    
+    try {
+      const delivery = await storage.getDelivery(req.params.id);
+      if (!delivery) {
+        return res.status(404).json({ message: "Delivery not found" });
+      }
+      
+      // Allow admin or assigned driver to update location
+      const isAdmin = req.user.role === "admin";
+      const isAssignedDriver = delivery.driverId === req.user.id;
+      
+      if (!isAdmin && !isAssignedDriver) {
+        return res.status(403).json({ 
+          message: "Access denied. Only assigned driver or admin can update delivery location" 
+        });
+      }
+      
+      next();
+    } catch (error) {
+      res.status(500).json({ message: "Failed to verify delivery access" });
+    }
   };
 
   // Produce Lots API
@@ -73,7 +101,7 @@ export function registerRoutes(app: Express): Server {
       res.status(201).json(lot);
     } catch (error) {
       console.error('Validation error:', error);
-      if (error.errors) {
+      if ((error as any).errors) {
         res.status(400).json({ message: "Validation failed" });
       } else {
         res.status(400).json({ message: "Invalid produce lot data" });
@@ -113,7 +141,7 @@ export function registerRoutes(app: Express): Server {
       });
 
       res.status(201).json(bid);
-    } catch (error) {
+    } catch (error: any) {
       console.error('Bid validation error:', error);
       res.status(400).json({ message: "Invalid bid data" });
     }
@@ -140,23 +168,36 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.patch("/api/deliveries/:id/location", csrfProtection(), async (req, res) => {
+  app.patch("/api/deliveries/:id/location", csrfProtection(), requireDeliveryAccess, async (req, res) => {
     try {
-      const { lat, lng } = req.body;
-      await storage.updateDeliveryLocation(req.params.id, { lat, lng });
+      // Validate GPS coordinates
+      const validatedLocation = locationUpdateSchema.parse(req.body);
+      
+      await storage.updateDeliveryLocation(req.params.id, validatedLocation);
       
       // Broadcast location update via WebSocket
       wss.clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN) {
           client.send(JSON.stringify({
             type: "location_update",
-            data: { deliveryId: req.params.id, location: { lat, lng } },
+            data: { deliveryId: req.params.id, location: validatedLocation },
           }));
         }
       });
 
-      res.json({ message: "Location updated successfully" });
-    } catch (error) {
+      res.json({ 
+        message: "Location updated successfully", 
+        location: validatedLocation 
+      });
+    } catch (error: any) {
+      if (error?.errors) {
+        // Zod validation error
+        return res.status(400).json({ 
+          message: "Invalid location data", 
+          errors: error.errors 
+        });
+      }
+      console.error('Location update error:', error);
       res.status(500).json({ message: "Failed to update location" });
     }
   });
@@ -233,6 +274,53 @@ export function registerRoutes(app: Express): Server {
       });
     } catch (error) {
       res.status(500).json({ message: "Failed to trace produce" });
+    }
+  });
+
+  // GPS Simulation API for testing - simulate truck movement
+  // WARNING: Development/testing endpoint only - should be disabled in production
+  app.post("/api/simulate-gps/:deliveryId", csrfProtection(), requireRole("admin"), async (req, res) => {
+    try {
+      const delivery = await storage.getDelivery(req.params.deliveryId);
+      if (!delivery || delivery.status !== "in_transit") {
+        return res.status(404).json({ message: "Active delivery not found" });
+      }
+
+      // Simulate movement by slightly changing GPS coordinates
+      const currentLocation = delivery.currentLocation;
+      if (!currentLocation) {
+        return res.status(400).json({ message: "Delivery has no current location" });
+      }
+
+      // Small random movement (simulating truck movement)
+      const latDelta = (Math.random() - 0.5) * 0.002; // ~200m max movement
+      const lngDelta = (Math.random() - 0.5) * 0.002;
+      
+      const newLocation = {
+        lat: currentLocation.lat + latDelta,
+        lng: currentLocation.lng + lngDelta
+      };
+
+      await storage.updateDeliveryLocation(req.params.deliveryId, newLocation);
+      
+      // Broadcast location update via WebSocket
+      wss.clients.forEach((client) => {
+        if (client.readyState === WebSocket.OPEN) {
+          client.send(JSON.stringify({
+            type: "location_update",
+            data: { deliveryId: req.params.deliveryId, location: newLocation },
+          }));
+        }
+      });
+
+      res.json({ 
+        message: "GPS location simulated successfully", 
+        newLocation,
+        deliveryId: req.params.deliveryId
+      });
+    } catch (error) {
+      console.error('GPS simulation error:', error);
+      res.status(500).json({ message: "Failed to simulate GPS update" });
     }
   });
 

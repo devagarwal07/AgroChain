@@ -119,18 +119,71 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/lots/:lotId/bids", csrfProtection(), requireAuth, async (req, res) => {
+  app.post("/api/lots/:lotId/bids", csrfProtection(), requireRole("buyer"), async (req, res) => {
     try {
+      // 1. Parse and validate bid data
       const bidData = insertBidSchema.parse({
         ...req.body,
         lotId: req.params.lotId,
       });
+
+      // 2. Verify the lot exists and is available for bidding
+      const lot = await storage.getProduceLot(req.params.lotId);
+      if (!lot) {
+        return res.status(404).json({ message: "Produce lot not found" });
+      }
+
+      // 3. Check lot status allows bidding
+      const validBiddingStatuses = ["listed", "bidding", "registered"];
+      if (!validBiddingStatuses.includes(lot.status)) {
+        return res.status(400).json({ 
+          message: `Cannot bid on lot with status: ${lot.status}. Only lots with status 'listed', 'bidding', or 'registered' accept bids.`
+        });
+      }
+
+      // 4. Prevent farmers from bidding on their own lots
+      if (lot.farmerId === req.user!.id) {
+        return res.status(403).json({
+          message: "Farmers cannot bid on their own lots"
+        });
+      }
+
+      // 5. Get existing bids to validate minimum bid amount
+      const existingBids = await storage.getBidsForLot(req.params.lotId);
+      const activeBids = existingBids.filter(bid => bid.status === "active");
+      
+      const bidAmount = bidData.amount;
+      if (isNaN(bidAmount) || bidAmount <= 0) {
+        return res.status(400).json({
+          message: "Bid amount must be a positive number"
+        });
+      }
+
+      // 6. Enforce minimum bid increment (new bid must be at least $10 higher than current highest)
+      if (activeBids.length > 0) {
+        const highestBid = Math.max(...activeBids.map(bid => parseFloat(bid.amount)));
+        const minimumBid = highestBid + 10.00;
+        
+        if (bidAmount < minimumBid) {
+          return res.status(400).json({
+            message: `Bid amount must be at least $${minimumBid.toFixed(2)} (current highest bid + $10.00 minimum increment)`
+          });
+        }
+      }
+
+      // 7. Create the bid (convert number to string for decimal database compatibility)
       const bid = await storage.createBid({
         ...bidData,
+        amount: bidAmount, // Amount already validated as number by Zod
         buyerId: req.user!.id,
       });
+
+      // 8. Update lot status to "bidding" if it was just "listed" or "registered"
+      if (lot.status !== "bidding") {
+        await storage.updateProduceLotStatus(req.params.lotId, "bidding");
+      }
       
-      // Broadcast bid update via WebSocket
+      // 9. Broadcast bid update via WebSocket
       wss.clients.forEach((client) => {
         if (client.readyState === WebSocket.OPEN) {
           client.send(JSON.stringify({
@@ -143,7 +196,23 @@ export function registerRoutes(app: Express): Server {
       res.status(201).json(bid);
     } catch (error: any) {
       console.error('Bid validation error:', error);
-      res.status(400).json({ message: "Invalid bid data" });
+      
+      // Handle different types of errors with specific messages
+      if (error?.errors) {
+        // Zod validation error
+        return res.status(400).json({ 
+          message: "Invalid bid data format", 
+          errors: error.errors 
+        });
+      }
+      
+      if (error.message?.includes("CSRF") || error.message?.includes("ForbiddenError")) {
+        return res.status(403).json({ 
+          message: "CSRF token invalid. Please refresh the page and try again." 
+        });
+      }
+
+      res.status(500).json({ message: "Failed to process bid. Please try again." });
     }
   });
 

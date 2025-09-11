@@ -63,9 +63,13 @@ export function BiddingTable() {
       queryClient.invalidateQueries({ queryKey: ["/api/lots/bids"] });
     },
     onError: (error) => {
+      // Check if it's a CSRF error and suggest refresh
+      const isCSRFError = error.message.includes("CSRF") || error.message.includes("403");
       toast({
         title: "Failed to place bid",
-        description: error.message,
+        description: isCSRFError 
+          ? "Session expired. Please try again." 
+          : error.message,
         variant: "destructive",
       });
     },
@@ -98,7 +102,7 @@ export function BiddingTable() {
       const lotBids = bidQueries.data[lot.id] || [];
       
       // Calculate time left based on lot creation (mock auction end time)
-      const auctionEndTime = new Date(lot.createdAt);
+      const auctionEndTime = new Date(lot.createdAt || new Date());
       auctionEndTime.setHours(auctionEndTime.getHours() + 24); // 24hr auction
       
       const now = new Date();

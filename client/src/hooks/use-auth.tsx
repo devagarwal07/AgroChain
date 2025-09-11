@@ -5,7 +5,7 @@ import {
   UseMutationResult,
 } from "@tanstack/react-query";
 import { insertUserSchema, User as SelectUser, InsertUser } from "@shared/schema";
-import { getQueryFn, apiRequest, queryClient } from "../lib/queryClient";
+import { getQueryFn, apiRequest, queryClient, clearCsrfToken } from "../lib/queryClient";
 import { useToast } from "@/hooks/use-toast";
 
 type AuthContextType = {
@@ -38,6 +38,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       return await res.json();
     },
     onSuccess: (user: SelectUser) => {
+      clearCsrfToken(); // Clear cached CSRF token to get a fresh one
       queryClient.setQueryData(["/api/user"], user);
       toast({
         title: "Welcome back!",
@@ -79,6 +80,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       await apiRequest("POST", "/api/logout");
     },
     onSuccess: () => {
+      clearCsrfToken(); // Clear cached CSRF token
       queryClient.setQueryData(["/api/user"], null);
       toast({
         title: "Logged out",

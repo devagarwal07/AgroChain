@@ -208,8 +208,40 @@ export class MemStorage implements IStorage {
       this.produceLots.set(lot.id, lot);
     });
 
-    // Create test deliveries with different statuses and locations
+    // Create test bids for demonstration
     const now = new Date();
+    const testBids = [
+      {
+        id: "bid1-id",
+        lotId: "lot4-id", // Fresh Carrots lot
+        buyerId: "buyer1-id", 
+        amount: "520.00", // Keep as string for database decimal compatibility
+        status: "active",
+        placedAt: new Date(now.getTime() - 300000), // 5 minutes ago
+      },
+      {
+        id: "bid2-id", 
+        lotId: "lot4-id", // Fresh Carrots lot
+        buyerId: "buyer1-id", 
+        amount: "540.00", // Keep as string for database decimal compatibility
+        status: "active",
+        placedAt: new Date(now.getTime() - 180000), // 3 minutes ago
+      },
+      {
+        id: "bid3-id",
+        lotId: "lot5-id", // Organic Lettuce lot 
+        buyerId: "buyer1-id",
+        amount: "480.00", // Keep as string for database decimal compatibility
+        status: "active",
+        placedAt: new Date(now.getTime() - 120000), // 2 minutes ago
+      }
+    ];
+
+    testBids.forEach(bid => {
+      this.bids.set(bid.id, bid);
+    });
+
+    // Create test deliveries with different statuses and locations
     const testDeliveries = [
       {
         id: "delivery1-id",
@@ -351,6 +383,7 @@ export class MemStorage implements IStorage {
     const bid: Bid = {
       ...bidData,
       id,
+      amount: bidData.amount.toString(),
       status: "active",
       placedAt: new Date(),
     };

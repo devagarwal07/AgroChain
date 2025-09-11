@@ -100,9 +100,9 @@ export const insertProduceLotSchema = createInsertSchema(produceLots).pick({
   }, "Quality report must be less than 10KB"),
 });
 
-export const insertBidSchema = createInsertSchema(bids).pick({
-  lotId: true,
-  amount: true,
+export const insertBidSchema = z.object({
+  lotId: z.string(),
+  amount: z.coerce.number().positive("Bid amount must be positive").max(999999.99, "Bid amount cannot exceed $999,999.99"),
 });
 
 export const insertDeliverySchema = createInsertSchema(deliveries).pick({

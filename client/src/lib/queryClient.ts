@@ -7,14 +7,56 @@ async function throwIfResNotOk(res: Response) {
   }
 }
 
+// Cache for CSRF token to avoid multiple fetches
+let csrfTokenCache: string | null = null;
+
+async function getCsrfToken(): Promise<string> {
+  if (csrfTokenCache) {
+    return csrfTokenCache;
+  }
+  
+  try {
+    const res = await fetch("/api/csrf-token", {
+      credentials: "include",
+    });
+    
+    if (res.ok) {
+      const data = await res.json();
+      csrfTokenCache = data.csrfToken;
+      return data.csrfToken;
+    }
+  } catch (error) {
+    console.error("Failed to fetch CSRF token:", error);
+  }
+  
+  return "";
+}
+
+// Clear CSRF token cache (useful for logout)
+export function clearCsrfToken() {
+  csrfTokenCache = null;
+}
+
 export async function apiRequest(
   method: string,
   url: string,
   data?: unknown | undefined,
 ): Promise<Response> {
+  const headers: Record<string, string> = {
+    ...(data ? { "Content-Type": "application/json" } : {}),
+  };
+
+  // Add CSRF token for all state-changing requests (POST/PATCH/DELETE)
+  if (method !== "GET") {
+    const csrfToken = await getCsrfToken();
+    if (csrfToken) {
+      headers["x-csrf-token"] = csrfToken;
+    }
+  }
+
   const res = await fetch(url, {
     method,
-    headers: data ? { "Content-Type": "application/json" } : {},
+    headers,
     body: data ? JSON.stringify(data) : undefined,
     credentials: "include",
   });

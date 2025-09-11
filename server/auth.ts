@@ -34,6 +34,12 @@ export function setupAuth(app: Express) {
     resave: false,
     saveUninitialized: false,
     store: storage.sessionStore as session.Store,
+    cookie: {
+      secure: process.env.NODE_ENV === 'production',
+      httpOnly: true,
+      maxAge: 24 * 60 * 60 * 1000, // 24 hours
+      sameSite: 'lax', // Better CSRF protection
+    },
   };
 
   app.set("trust proxy", 1);
@@ -58,10 +64,33 @@ export function setupAuth(app: Express) {
     done(null, user);
   });
 
-  app.post("/api/register", async (req, res, next) => {
+  // Simple CSRF protection middleware
+  const csrfProtection = (req: any, res: any, next: any) => {
+    if (req.method === 'GET') return next();
+    
+    const token = req.headers['x-csrf-token'] || req.body._csrf;
+    const sessionToken = req.session.csrfToken;
+    
+    if (!token || !sessionToken || token !== sessionToken) {
+      return res.status(403).json({ message: "Invalid CSRF token" });
+    }
+    next();
+  };
+
+  // Export CSRF protection for use in other routes
+  app.locals.csrfProtection = csrfProtection;
+
+  app.get("/api/csrf-token", (req, res) => {
+    if (!req.session.csrfToken) {
+      req.session.csrfToken = randomBytes(32).toString('hex');
+    }
+    res.json({ csrfToken: req.session.csrfToken });
+  });
+
+  app.post("/api/register", csrfProtection, async (req, res, next) => {
     const existingUser = await storage.getUserByUsername(req.body.username);
     if (existingUser) {
-      return res.status(400).send("Username already exists");
+      return res.status(400).json({ message: "Username already exists" });
     }
 
     const user = await storage.createUser({
@@ -75,11 +104,11 @@ export function setupAuth(app: Express) {
     });
   });
 
-  app.post("/api/login", passport.authenticate("local"), (req, res) => {
+  app.post("/api/login", csrfProtection, passport.authenticate("local"), (req, res) => {
     res.status(200).json(req.user);
   });
 
-  app.post("/api/logout", (req, res, next) => {
+  app.post("/api/logout", csrfProtection, (req, res, next) => {
     req.logout((err) => {
       if (err) return next(err);
       res.sendStatus(200);

@@ -63,7 +63,61 @@ export class MemStorage implements IStorage {
     this.sessionStore = new MemoryStore({
       checkPeriod: 86400000,
     });
+    
+    // Seed test data with properly hashed passwords
+    this.seedTestData().catch(console.error);
   }
+
+  private async seedTestData() {
+    // Create test users with properly hashed passwords using same function as auth system
+    const { scrypt, randomBytes } = await import('crypto');
+    const { promisify } = await import('util');
+    const scryptAsync = promisify(scrypt);
+    
+    async function hashPassword(password: string) {
+      const salt = randomBytes(16).toString("hex");
+      const buf = (await scryptAsync(password, salt, 64)) as Buffer;
+      return `${buf.toString("hex")}.${salt}`;
+    }
+    
+    const testUsers = [
+      {
+        id: "farmer1-id",
+        username: "farmer1",
+        password: await hashPassword("password123"),
+        role: "farmer" as const,
+        email: "farmer1@example.com",
+        farmName: "Green Valley Farm",
+        location: "New York, NY",
+        createdAt: new Date(),
+      },
+      {
+        id: "buyer1-id", 
+        username: "buyer1",
+        password: await hashPassword("password123"),
+        role: "buyer" as const,
+        email: "buyer1@example.com",
+        farmName: null,
+        location: null,
+        createdAt: new Date(),
+      },
+      {
+        id: "admin1-id",
+        username: "admin1", 
+        password: await hashPassword("password123"),
+        role: "admin" as const,
+        email: "admin1@example.com",
+        farmName: null,
+        location: null,
+        createdAt: new Date(),
+      }
+    ];
+
+    testUsers.forEach(user => {
+      this.users.set(user.id, user);
+    });
+  }
+
 
   // Users
   async getUser(id: string): Promise<User | undefined> {

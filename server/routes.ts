@@ -9,12 +9,28 @@ export function registerRoutes(app: Express): Server {
   // Setup authentication
   setupAuth(app);
 
+  // Get CSRF protection middleware from app.locals (set by setupAuth)
+  const csrfProtection = () => app.locals.csrfProtection;
+
   // Middleware to check authentication
   const requireAuth = (req: any, res: any, next: any) => {
     if (!req.isAuthenticated()) {
       return res.status(401).json({ message: "Authentication required" });
     }
     next();
+  };
+
+  // Middleware to check role authorization
+  const requireRole = (requiredRole: string) => {
+    return (req: any, res: any, next: any) => {
+      if (!req.isAuthenticated()) {
+        return res.status(401).json({ message: "Authentication required" });
+      }
+      if (req.user.role !== requiredRole) {
+        return res.status(403).json({ message: "Insufficient permissions" });
+      }
+      next();
+    };
   };
 
   // Produce Lots API
@@ -39,16 +55,29 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/produce-lots", requireAuth, async (req, res) => {
+  app.post("/api/produce-lots", csrfProtection(), requireRole("farmer"), async (req, res) => {
     try {
-      const lotData = insertProduceLotSchema.parse(req.body);
+      // Convert harvestDate string to Date object if it's a string
+      const requestBody = {
+        ...req.body,
+        harvestDate: typeof req.body.harvestDate === 'string' 
+          ? new Date(req.body.harvestDate) 
+          : req.body.harvestDate
+      };
+      
+      const lotData = insertProduceLotSchema.parse(requestBody);
       const lot = await storage.createProduceLot({
         ...lotData,
         farmerId: req.user!.id,
       });
       res.status(201).json(lot);
     } catch (error) {
-      res.status(400).json({ message: "Invalid produce lot data" });
+      console.error('Validation error:', error);
+      if (error.errors) {
+        res.status(400).json({ message: "Validation failed" });
+      } else {
+        res.status(400).json({ message: "Invalid produce lot data" });
+      }
     }
   });
 
@@ -62,7 +91,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/lots/:lotId/bids", requireAuth, async (req, res) => {
+  app.post("/api/lots/:lotId/bids", csrfProtection(), requireAuth, async (req, res) => {
     try {
       const bidData = insertBidSchema.parse({
         ...req.body,
@@ -85,6 +114,7 @@ export function registerRoutes(app: Express): Server {
 
       res.status(201).json(bid);
     } catch (error) {
+      console.error('Bid validation error:', error);
       res.status(400).json({ message: "Invalid bid data" });
     }
   });
@@ -99,17 +129,18 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/deliveries", requireAuth, async (req, res) => {
+  app.post("/api/deliveries", csrfProtection(), requireAuth, async (req, res) => {
     try {
       const deliveryData = insertDeliverySchema.parse(req.body);
       const delivery = await storage.createDelivery(deliveryData);
       res.status(201).json(delivery);
     } catch (error) {
+      console.error('Delivery validation error:', error);
       res.status(400).json({ message: "Invalid delivery data" });
     }
   });
 
-  app.patch("/api/deliveries/:id/location", async (req, res) => {
+  app.patch("/api/deliveries/:id/location", csrfProtection(), async (req, res) => {
     try {
       const { lat, lng } = req.body;
       await storage.updateDeliveryLocation(req.params.id, { lat, lng });
@@ -140,7 +171,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/lots/:lotId/messages", requireAuth, async (req, res) => {
+  app.post("/api/lots/:lotId/messages", csrfProtection(), requireAuth, async (req, res) => {
     try {
       const messageData = insertChatMessageSchema.parse({
         ...req.body,
@@ -163,6 +194,7 @@ export function registerRoutes(app: Express): Server {
 
       res.status(201).json(message);
     } catch (error) {
+      console.error('Message validation error:', error);
       res.status(400).json({ message: "Invalid message data" });
     }
   });

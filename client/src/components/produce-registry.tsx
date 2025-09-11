@@ -70,7 +70,7 @@ export function ProduceRegistry({ lots }: ProduceRegistryProps) {
       const submitData = {
         ...formData,
         location: { lat, lng },
-        harvestDate: date || new Date(),
+        harvestDate: (date || new Date()).toISOString(),
       };
       
       const res = await apiRequest("POST", "/api/produce-lots", submitData);
@@ -309,6 +309,7 @@ export function ProduceRegistry({ lots }: ProduceRegistryProps) {
                     <Textarea
                       id="quality-notes"
                       data-testid="textarea-quality-notes"
+                      {...form.register("qualityReport")}
                       placeholder="Additional quality information, certifications, testing results..."
                       className="min-h-32"
                     />

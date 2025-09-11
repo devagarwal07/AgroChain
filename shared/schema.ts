@@ -90,6 +90,14 @@ export const insertProduceLotSchema = createInsertSchema(produceLots).pick({
   harvestDate: true,
   location: true,
   qualityReport: true,
+}).extend({
+  harvestDate: z.coerce.date(),
+  qualityReport: z.any().optional().refine((val) => {
+    if (val === null || val === undefined) return true;
+    if (typeof val === 'string' && val.length > 10000) return false;
+    if (typeof val === 'object' && JSON.stringify(val).length > 10000) return false;
+    return true;
+  }, "Quality report must be less than 10KB"),
 });
 
 export const insertBidSchema = createInsertSchema(bids).pick({
@@ -106,6 +114,8 @@ export const insertDeliverySchema = createInsertSchema(deliveries).pick({
 export const insertChatMessageSchema = createInsertSchema(chatMessages).pick({
   lotId: true,
   encryptedContent: true,
+}).extend({
+  encryptedContent: z.string().max(5000, "Message content too large"),
 });
 
 // Types

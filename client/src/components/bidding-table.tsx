@@ -28,6 +28,26 @@ export function BiddingTable() {
     queryKey: ["/api/produce-lots"],
   });
 
+  // Fetch bids for all lots to build complete bid data
+  const lotIds = lots.map(lot => lot.id);
+  const bidQueries = useQuery({
+    queryKey: ["/api/lots/bids", lotIds],
+    queryFn: async () => {
+      if (lotIds.length === 0) return {};
+      const bidPromises = lotIds.map(async (lotId) => {
+        const res = await apiRequest("GET", `/api/lots/${lotId}/bids`);
+        const bids = await res.json();
+        return { lotId, bids };
+      });
+      const results = await Promise.all(bidPromises);
+      return results.reduce((acc, { lotId, bids }) => {
+        acc[lotId] = bids;
+        return acc;
+      }, {} as Record<string, Bid[]>);
+    },
+    enabled: lotIds.length > 0,
+  });
+
   const placeBidMutation = useMutation({
     mutationFn: async ({ lotId, amount }: { lotId: string; amount: number }) => {
       const res = await apiRequest("POST", `/api/lots/${lotId}/bids`, { amount });
@@ -38,7 +58,9 @@ export function BiddingTable() {
         title: "Bid placed successfully",
         description: "Your bid has been submitted.",
       });
+      // Invalidate both lots and bids queries to refresh data
       queryClient.invalidateQueries({ queryKey: ["/api/produce-lots"] });
+      queryClient.invalidateQueries({ queryKey: ["/api/lots/bids"] });
     },
     onError: (error) => {
       toast({
@@ -63,16 +85,42 @@ export function BiddingTable() {
     return unsubscribe;
   }, [subscribe]);
 
-  // Mock active bidding sessions (in real app, this would come from API)
+  // Build active bidding sessions from real data
   useEffect(() => {
-    const mockBidData: BidData[] = lots.slice(0, 3).map((lot, index) => ({
-      lotId: lot.id,
-      lot,
-      bids: [], // Would fetch actual bids
-      timeLeft: ["2h 34m", "45m", "4h 12m"][index] || "1h",
-    }));
-    setActiveBids(mockBidData);
-  }, [lots]);
+    if (!bidQueries.data || lots.length === 0) return;
+    
+    // Only show lots that are actively being bid on or available for bidding
+    const biddableLots = lots.filter(lot => 
+      lot.status === "listed" || lot.status === "bidding" || lot.status === "registered"
+    );
+    
+    const realBidData: BidData[] = biddableLots.map((lot) => {
+      const lotBids = bidQueries.data[lot.id] || [];
+      
+      // Calculate time left based on lot creation (mock auction end time)
+      const auctionEndTime = new Date(lot.createdAt);
+      auctionEndTime.setHours(auctionEndTime.getHours() + 24); // 24hr auction
+      
+      const now = new Date();
+      const timeLeft = auctionEndTime.getTime() - now.getTime();
+      
+      let timeLeftString = "Ended";
+      if (timeLeft > 0) {
+        const hours = Math.floor(timeLeft / (1000 * 60 * 60));
+        const minutes = Math.floor((timeLeft % (1000 * 60 * 60)) / (1000 * 60));
+        timeLeftString = hours > 0 ? `${hours}h ${minutes}m` : `${minutes}m`;
+      }
+      
+      return {
+        lotId: lot.id,
+        lot,
+        bids: lotBids,
+        timeLeft: timeLeftString,
+      };
+    });
+    
+    setActiveBids(realBidData);
+  }, [lots, bidQueries.data]);
 
   const handlePlaceBid = (lotId: string) => {
     const amount = parseFloat(bidAmounts[lotId]);
@@ -97,13 +145,24 @@ export function BiddingTable() {
   };
 
   const getCurrentBid = (lotId: string): number => {
-    // Mock current bid calculation
-    const basePrice = 1000 + Math.random() * 2000;
-    return Math.round(basePrice);
+    const bidData = activeBids.find(b => b.lotId === lotId);
+    if (!bidData || bidData.bids.length === 0) {
+      // Return base price if no bids yet (could be from lot data or default)
+      return 500; // Default starting bid
+    }
+    
+    // Find highest bid amount
+    const highestBid = Math.max(...bidData.bids.map(bid => parseFloat(bid.amount)));
+    return Math.round(highestBid);
   };
 
   const getBidderCount = (lotId: string): number => {
-    return Math.floor(Math.random() * 20) + 5;
+    const bidData = activeBids.find(b => b.lotId === lotId);
+    if (!bidData) return 0;
+    
+    // Count unique bidders
+    const uniqueBidders = new Set(bidData.bids.map(bid => bid.buyerId));
+    return uniqueBidders.size;
   };
 
   return (

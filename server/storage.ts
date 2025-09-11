@@ -170,6 +170,44 @@ export class MemStorage implements IStorage {
       this.produceLots.set(lot.id, lot);
     });
 
+    // Add some additional lots available for bidding
+    const biddableLots = [
+      {
+        id: "lot4-id",
+        farmerId: "farmer1-id",
+        produceType: "Fresh Carrots",
+        quantity: "120",
+        unit: "lbs", 
+        qualityGrade: "Premium",
+        harvestDate: new Date("2025-09-11"),
+        location: { lat: 42.3505, lng: -71.0709 },
+        qualityReport: { pesticides: "none", organic: true, freshness: 96 },
+        qrCode: "QR-LOT4TEST",
+        blockchainHash: "0x4d5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e",
+        status: "bidding",
+        createdAt: new Date("2025-09-11T08:00:00Z"),
+      },
+      {
+        id: "lot5-id", 
+        farmerId: "farmer1-id",
+        produceType: "Organic Lettuce",
+        quantity: "90",
+        unit: "lbs",
+        qualityGrade: "Grade A",
+        harvestDate: new Date("2025-09-11"),
+        location: { lat: 42.3692, lng: -71.1190 },
+        qualityReport: { pesticides: "none", organic: true, freshness: 94 },
+        qrCode: "QR-LOT5TEST", 
+        blockchainHash: "0x5e6f7a8b9c0d1e2f3a4b5c6d7e8f9a0b1c2d3e4f",
+        status: "listed",
+        createdAt: new Date("2025-09-11T09:30:00Z"),
+      }
+    ];
+
+    biddableLots.forEach(lot => {
+      this.produceLots.set(lot.id, lot);
+    });
+
     // Create test deliveries with different statuses and locations
     const now = new Date();
     const testDeliveries = [

@@ -54,6 +54,7 @@ export default function AuthPage() {
   });
 
   const onLogin = (data: LoginForm) => {
+    console.log('Login form submitted:', data);
     loginMutation.mutate(data);
   };
 
@@ -132,10 +133,11 @@ export default function AuthPage() {
                     </div>
 
                     <Button
-                      type="submit"
+                      type="button"
                       className="w-full"
                       disabled={loginMutation.isPending}
                       data-testid="button-login-submit"
+                      onClick={() => loginForm.handleSubmit(onLogin)()}
                     >
                       {loginMutation.isPending ? "Signing in..." : "Sign In"}
                     </Button>
@@ -264,10 +266,11 @@ export default function AuthPage() {
                     </div>
 
                     <Button
-                      type="submit"
+                      type="button"
                       className="w-full"
                       disabled={registerMutation.isPending}
                       data-testid="button-register-submit"
+                      onClick={() => registerForm.handleSubmit(onRegister)()}
                     >
                       {registerMutation.isPending ? "Creating account..." : "Create Account"}
                     </Button>

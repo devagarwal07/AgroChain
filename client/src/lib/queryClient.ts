@@ -50,8 +50,12 @@ export async function apiRequest(
     ...(data ? { "Content-Type": "application/json" } : {}),
   };
 
-  // Add CSRF token for all state-changing requests (POST/PATCH/DELETE)
-  if (method !== "GET") {
+  // Skip CSRF token for public auth endpoints
+  const publicEndpoints = ["/api/login", "/api/register", "/api/logout"];
+  const isPublicEndpoint = publicEndpoints.some(endpoint => url.includes(endpoint));
+
+  // Add CSRF token for state-changing requests (POST/PATCH/DELETE) except public auth endpoints
+  if (method !== "GET" && !isPublicEndpoint) {
     const csrfToken = await getCsrfToken();
     if (csrfToken) {
       headers["x-csrf-token"] = csrfToken;

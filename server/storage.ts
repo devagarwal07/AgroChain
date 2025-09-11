@@ -83,6 +83,16 @@ export class MemStorage implements IStorage {
     
     const testUsers = [
       {
+        id: "demo-farmer-id",
+        username: "farmer@demo.com",
+        password: await hashPassword("demo123"),
+        role: "farmer" as const,
+        email: "farmer@demo.com",
+        farmName: "Demo Farm",
+        location: "California, USA",
+        createdAt: new Date(),
+      },
+      {
         id: "farmer1-id",
         username: "farmer1",
         password: await hashPassword("password123"),

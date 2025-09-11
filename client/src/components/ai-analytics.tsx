@@ -5,7 +5,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useAuth } from "@/hooks/use-auth";
 import { FarmAnalytics } from "@shared/schema";
-import { YieldTrendChart, HealthHeatmap, NDVITimeSeries } from "./d3-charts";
+import { OptimizedYieldTrendChart, OptimizedHealthHeatmap, OptimizedNDVITimeSeries } from "./lazy-d3-charts";
 import { 
   Brain, 
   Satellite, 
@@ -157,7 +157,7 @@ export function AiAnalytics() {
               </CardHeader>
               <CardContent>
                 <div className="bg-muted/30 rounded-lg p-4 mb-4" data-testid="health-heatmap">
-                  <HealthHeatmap data={heatmapData} width={500} height={300} />
+                  <OptimizedHealthHeatmap data={heatmapData} width={500} height={300} />
                 </div>
                 
                 <div className="grid grid-cols-2 gap-4">
@@ -216,7 +216,7 @@ export function AiAnalytics() {
             </CardHeader>
             <CardContent>
               <div className="bg-muted/30 rounded-lg p-4" data-testid="ndvi-trends">
-                <NDVITimeSeries data={ndviData} width={700} height={250} />
+                <OptimizedNDVITimeSeries data={ndviData} width={700} height={250} />
               </div>
             </CardContent>
           </Card>
@@ -317,7 +317,7 @@ export function AiAnalytics() {
             </CardHeader>
             <CardContent>
               <div className="bg-muted/30 rounded-lg p-4" data-testid="yield-chart">
-                <YieldTrendChart data={yieldTrendData} width={550} height={280} />
+                <OptimizedYieldTrendChart data={yieldTrendData} width={550} height={280} />
               </div>
               
               <div className="mt-6 grid md:grid-cols-3 gap-6">

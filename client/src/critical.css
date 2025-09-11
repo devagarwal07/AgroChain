@@ -1,0 +1,221 @@
+/* Critical CSS - Above-the-fold styles for immediate rendering */
+
+/* CSS Custom Properties - Critical for theme system */
+:root {
+  --background: hsl(120, 15%, 97%);
+  --foreground: hsl(120, 8%, 15%);
+  --card: hsl(0, 0%, 100%);
+  --card-foreground: hsl(120, 8%, 15%);
+  --primary: hsl(142, 45%, 35%);
+  --primary-foreground: hsl(0, 0%, 100%);
+  --secondary: hsl(38, 35%, 35%);
+  --secondary-foreground: hsl(0, 0%, 100%);
+  --muted: hsl(120, 15%, 95%);
+  --muted-foreground: hsl(120, 8%, 45%);
+  --border: hsl(120, 15%, 90%);
+  --ring: hsl(142, 45%, 35%);
+  --radius: 8px;
+  --font-sans: 'Inter', system-ui, sans-serif;
+}
+
+/* Dark theme critical variables */
+.theme-dark {
+  --background: hsl(120, 15%, 8%);
+  --foreground: hsl(120, 15%, 95%);
+  --card: hsl(120, 15%, 10%);
+  --card-foreground: hsl(120, 15%, 95%);
+  --primary: hsl(142, 55%, 45%);
+  --primary-foreground: hsl(120, 15%, 8%);
+  --border: hsl(120, 15%, 18%);
+  --muted: hsl(120, 15%, 12%);
+  --muted-foreground: hsl(120, 15%, 65%);
+}
+
+/* Base reset and typography - Critical for layout stability */
+* {
+  border-color: var(--border);
+}
+
+body {
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  background-color: var(--background);
+  color: var(--foreground);
+  margin: 0;
+  padding: 0;
+}
+
+/* Layout fundamentals - Critical for preventing CLS */
+.min-h-screen {
+  min-height: 100vh;
+}
+
+.flex {
+  display: flex;
+}
+
+.items-center {
+  align-items: center;
+}
+
+.justify-center {
+  justify-content: center;
+}
+
+.justify-between {
+  justify-content: space-between;
+}
+
+.space-x-2 > * + * {
+  margin-left: 0.5rem;
+}
+
+.space-x-3 > * + * {
+  margin-left: 0.75rem;
+}
+
+.space-y-4 > * + * {
+  margin-top: 1rem;
+}
+
+.space-y-6 > * + * {
+  margin-top: 1.5rem;
+}
+
+/* Critical components for initial load */
+.bg-background {
+  background-color: var(--background);
+}
+
+.bg-card {
+  background-color: var(--card);
+}
+
+.bg-primary {
+  background-color: var(--primary);
+}
+
+.text-foreground {
+  color: var(--foreground);
+}
+
+.text-primary-foreground {
+  color: var(--primary-foreground);
+}
+
+.text-muted-foreground {
+  color: var(--muted-foreground);
+}
+
+/* Loading spinner - Critical for perceived performance */
+.animate-spin {
+  animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Portal transition - Critical for smooth UX */
+.portal-transition {
+  opacity: 0;
+  transform: translateY(20px);
+  transition: all 0.3s ease-out;
+}
+
+.portal-transition.active {
+  opacity: 1;
+  transform: translateY(0);
+}
+
+/* Button base styles - Critical for interactivity */
+.btn-base {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: calc(var(--radius) - 2px);
+  font-size: 0.875rem;
+  font-weight: 500;
+  transition: colors 0.15s ease-in-out;
+  outline: none;
+  cursor: pointer;
+  padding: 0.5rem 1rem;
+}
+
+.btn-primary {
+  background-color: var(--primary);
+  color: var(--primary-foreground);
+}
+
+/* Card base - Critical for layout structure */
+.card-base {
+  border-radius: var(--radius);
+  border: 1px solid var(--border);
+  background-color: var(--card);
+  color: var(--card-foreground);
+  box-shadow: 0 1px 3px 0 rgb(0 0 0 / 0.1), 0 1px 2px -1px rgb(0 0 0 / 0.1);
+}
+
+/* Grid and responsive utilities - Critical for layout */
+.w-full { width: 100%; }
+.w-8 { width: 2rem; }
+.w-10 { width: 2.5rem; }
+.h-8 { height: 2rem; }
+.h-10 { height: 2.5rem; }
+.h-4 { height: 1rem; }
+.h-5 { height: 1.25rem; }
+.h-6 { height: 1.5rem; }
+.w-4 { width: 1rem; }
+.w-5 { width: 1.25rem; }
+.w-6 { width: 1.5rem; }
+
+.p-4 { padding: 1rem; }
+.p-6 { padding: 1.5rem; }
+.p-8 { padding: 2rem; }
+.px-4 { padding-left: 1rem; padding-right: 1rem; }
+.py-3 { padding-top: 0.75rem; padding-bottom: 0.75rem; }
+.py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+
+.mb-4 { margin-bottom: 1rem; }
+.mb-6 { margin-bottom: 1.5rem; }
+.mb-8 { margin-bottom: 2rem; }
+
+.text-xl { font-size: 1.25rem; line-height: 1.75rem; }
+.text-2xl { font-size: 1.5rem; line-height: 2rem; }
+.text-3xl { font-size: 1.875rem; line-height: 2.25rem; }
+.font-bold { font-weight: 700; }
+.font-medium { font-weight: 500; }
+
+.rounded-lg { border-radius: 0.5rem; }
+.border-b { border-bottom-width: 1px; }
+.shadow-sm { box-shadow: 0 1px 2px 0 rgb(0 0 0 / 0.05); }
+
+/* Responsive breakpoints - Critical for mobile-first */
+@media (min-width: 640px) {
+  .sm\\:px-6 { padding-left: 1.5rem; padding-right: 1.5rem; }
+  .sm\\:py-4 { padding-top: 1rem; padding-bottom: 1rem; }
+  .sm\\:text-2xl { font-size: 1.5rem; line-height: 2rem; }
+  .sm\\:space-x-3 > * + * { margin-left: 0.75rem; }
+  .sm\\:w-8 { width: 2rem; }
+  .sm\\:h-8 { height: 2rem; }
+  .sm\\:h-5 { height: 1.25rem; }
+  .sm\\:w-5 { width: 1.25rem; }
+}
+
+@media (min-width: 768px) {
+  .md\\:flex { display: flex; }
+}
+
+/* Reduced motion support - Critical for accessibility */
+@media (prefers-reduced-motion: reduce) {
+  .portal-transition,
+  .animate-spin {
+    animation: none;
+    transition: none;
+  }
+}

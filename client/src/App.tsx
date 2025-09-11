@@ -7,11 +7,15 @@ import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/components/theme-provider";
 import { PortalSelector } from "@/components/portal-selector";
 import { ProtectedRoute } from "@/lib/protected-route";
-import { useState } from "react";
-import NotFound from "@/pages/not-found";
-import AuthPage from "@/pages/auth-page";
-import ConsumerPortal from "@/pages/consumer-portal";
-import OpsConsole from "@/pages/ops-console";
+import { useState, Suspense, lazy } from "react";
+import { LoadingSpinner } from "@/components/loading-spinner";
+import { ErrorBoundary } from "@/components/error-boundary";
+
+// Code-split page components for optimal performance
+const NotFound = lazy(() => import("@/pages/not-found"));
+const AuthPage = lazy(() => import("@/pages/auth-page"));
+const ConsumerPortal = lazy(() => import("@/pages/consumer-portal"));
+const OpsConsole = lazy(() => import("@/pages/ops-console"));
 
 type Portal = "consumer" | "ops";
 
@@ -30,19 +34,27 @@ function Router() {
       />
       
       <div className={`portal-transition ${currentPortal === "consumer" ? "active" : "hidden"}`}>
-        <Switch>
-          <ProtectedRoute path="/" component={() => <ConsumerPortal />} />
-          <Route path="/auth" component={AuthPage} />
-          <Route component={NotFound} />
-        </Switch>
+        <ErrorBoundary>
+          <Suspense fallback={<LoadingSpinner text="Loading Consumer Portal..." />}>
+            <Switch>
+              <ProtectedRoute path="/" component={() => <ConsumerPortal />} />
+              <Route path="/auth" component={AuthPage} />
+              <Route component={NotFound} />
+            </Switch>
+          </Suspense>
+        </ErrorBoundary>
       </div>
 
       <div className={`portal-transition ${currentPortal === "ops" ? "active" : "hidden"}`}>
-        <Switch>
-          <ProtectedRoute path="/" component={() => <OpsConsole />} />
-          <Route path="/auth" component={AuthPage} />
-          <Route component={NotFound} />
-        </Switch>
+        <ErrorBoundary>
+          <Suspense fallback={<LoadingSpinner text="Loading Operations Console..." />}>
+            <Switch>
+              <ProtectedRoute path="/" component={() => <OpsConsole />} />
+              <Route path="/auth" component={AuthPage} />
+              <Route component={NotFound} />
+            </Switch>
+          </Suspense>
+        </ErrorBoundary>
       </div>
     </div>
   );

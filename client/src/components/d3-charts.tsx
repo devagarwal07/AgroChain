@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import * as d3 from "d3";
 
 interface YieldTrendData {
@@ -28,6 +28,10 @@ interface HealthHeatmapProps {
 
 export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendChartProps) {
   const svgRef = useRef<SVGSVGElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const [tooltip, setTooltip] = useState<{visible: boolean, x: number, y: number, content: string}>({
+    visible: false, x: 0, y: 0, content: ""
+  });
 
   useEffect(() => {
     if (!data.length || !svgRef.current) return;
@@ -72,7 +76,21 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .attr("width", xScale.bandwidth() / 2)
       .attr("height", d => innerHeight - yScale(d.predicted))
       .attr("fill", colors.predicted)
-      .attr("opacity", 0.8);
+      .attr("opacity", 0.8)
+      .style("cursor", "pointer")
+      .on("mouseover", function(event, d) {
+        d3.select(this).attr("opacity", 1);
+        setTooltip({
+          visible: true,
+          x: event.pageX,
+          y: event.pageY - 10,
+          content: `${d.month}: ${d.predicted} tons (predicted)`
+        });
+      })
+      .on("mouseout", function() {
+        d3.select(this).attr("opacity", 0.8);
+        setTooltip(prev => ({ ...prev, visible: false }));
+      });
 
     // Bars for actual values
     g.selectAll(".bar-actual")
@@ -85,7 +103,21 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .attr("width", xScale.bandwidth() / 2)
       .attr("height", d => innerHeight - yScale(d.actual))
       .attr("fill", colors.actual)
-      .attr("opacity", 0.8);
+      .attr("opacity", 0.8)
+      .style("cursor", "pointer")
+      .on("mouseover", function(event, d) {
+        d3.select(this).attr("opacity", 1);
+        setTooltip({
+          visible: true,
+          x: event.pageX,
+          y: event.pageY - 10,
+          content: `${d.month}: ${d.actual} tons (actual)`
+        });
+      })
+      .on("mouseout", function() {
+        d3.select(this).attr("opacity", 0.8);
+        setTooltip(prev => ({ ...prev, visible: false }));
+      });
 
     // X Axis
     g.append("g")
@@ -148,13 +180,21 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
   }, [data, width, height]);
 
   return (
-    <div className="w-full overflow-x-auto">
+    <div className="w-full overflow-x-auto relative">
       <svg
         ref={svgRef}
         width={width}
         height={height}
         className="bg-background"
       />
+      {tooltip.visible && (
+        <div 
+          className="absolute bg-black text-white text-xs px-2 py-1 rounded pointer-events-none z-10"
+          style={{ left: tooltip.x - 50, top: tooltip.y - 30 }}
+        >
+          {tooltip.content}
+        </div>
+      )}
     </div>
   );
 }

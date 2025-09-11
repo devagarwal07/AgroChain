@@ -377,9 +377,10 @@ export function NDVITimeSeries({ data, width = 500, height = 200 }: { data: Arra
       .attr("fill", "hsl(142, 45%, 35%)");
 
     // X Axis
+    const timeFormatter = d3.timeFormat("%m/%d");
     g.append("g")
       .attr("transform", `translate(0,${innerHeight})`)
-      .call(d3.axisBottom(xScale).tickFormat(d3.timeFormat("%m/%d") as any))
+      .call(d3.axisBottom(xScale).tickFormat((domainValue) => timeFormatter(domainValue as Date)))
       .selectAll("text")
       .style("font-size", "10px")
       .style("fill", "hsl(120, 8%, 45%)");

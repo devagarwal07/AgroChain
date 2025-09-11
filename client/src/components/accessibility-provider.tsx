@@ -1,0 +1,140 @@
+import { createContext, useContext, useCallback, useEffect, useState, ReactNode } from 'react';
+
+interface AccessibilityContextType {
+  announceToScreenReader: (message: string, priority?: 'polite' | 'assertive') => void;
+  focusFirstError: () => void;
+  skipToContent: () => void;
+  toggleHighContrast: () => void;
+  highContrastMode: boolean;
+  reducedMotion: boolean;
+}
+
+const AccessibilityContext = createContext<AccessibilityContextType | undefined>(undefined);
+
+interface AccessibilityProviderProps {
+  children: ReactNode;
+}
+
+export function AccessibilityProvider({ children }: AccessibilityProviderProps) {
+  const [highContrastMode, setHighContrastMode] = useState(false);
+  const [reducedMotion, setReducedMotion] = useState(false);
+
+  // Detect user preferences on mount
+  useEffect(() => {
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    
+    setReducedMotion(prefersReducedMotion);
+    
+    // Load high contrast preference from localStorage
+    const savedHighContrast = localStorage.getItem('highContrastMode') === 'true';
+    setHighContrastMode(savedHighContrast);
+    
+    if (savedHighContrast) {
+      document.documentElement.classList.add('high-contrast');
+    }
+  }, []);
+
+  // Screen reader announcement function
+  const announceToScreenReader = useCallback((message: string, priority: 'polite' | 'assertive' = 'polite') => {
+    const announcement = document.createElement('div');
+    announcement.setAttribute('aria-live', priority);
+    announcement.setAttribute('aria-atomic', 'true');
+    announcement.setAttribute('class', 'sr-only');
+    announcement.textContent = message;
+    
+    document.body.appendChild(announcement);
+    
+    // Remove the announcement after a short delay
+    setTimeout(() => {
+      document.body.removeChild(announcement);
+    }, 1000);
+  }, []);
+
+  // Focus management for error handling
+  const focusFirstError = useCallback(() => {
+    const firstError = document.querySelector('[aria-invalid="true"], .error-input, [data-error="true"]') as HTMLElement;
+    if (firstError) {
+      firstError.focus();
+      announceToScreenReader('Please correct the highlighted field', 'assertive');
+    }
+  }, [announceToScreenReader]);
+
+  // Skip to content functionality
+  const skipToContent = useCallback(() => {
+    const mainContent = document.querySelector('main, [role="main"], #main-content') as HTMLElement;
+    if (mainContent) {
+      mainContent.focus();
+      mainContent.scrollIntoView({ behavior: 'smooth' });
+    }
+  }, []);
+
+  // High contrast mode toggle
+  const toggleHighContrast = useCallback(() => {
+    const newHighContrast = !highContrastMode;
+    setHighContrastMode(newHighContrast);
+    
+    if (newHighContrast) {
+      document.documentElement.classList.add('high-contrast');
+    } else {
+      document.documentElement.classList.remove('high-contrast');
+    }
+    
+    localStorage.setItem('highContrastMode', String(newHighContrast));
+    announceToScreenReader(
+      `High contrast mode ${newHighContrast ? 'enabled' : 'disabled'}`,
+      'polite'
+    );
+  }, [highContrastMode, announceToScreenReader]);
+
+  const value: AccessibilityContextType = {
+    announceToScreenReader,
+    focusFirstError,
+    skipToContent,
+    toggleHighContrast,
+    highContrastMode,
+    reducedMotion,
+  };
+
+  return (
+    <AccessibilityContext.Provider value={value}>
+      {children}
+    </AccessibilityContext.Provider>
+  );
+}
+
+export function useAccessibility() {
+  const context = useContext(AccessibilityContext);
+  if (context === undefined) {
+    throw new Error('useAccessibility must be used within an AccessibilityProvider');
+  }
+  return context;
+}
+
+// Screen reader only text component
+export function ScreenReaderOnly({ children }: { children: ReactNode }) {
+  return (
+    <span className="sr-only">
+      {children}
+    </span>
+  );
+}
+
+// Live region component for dynamic announcements
+export function LiveRegion({ 
+  children, 
+  priority = 'polite' 
+}: { 
+  children: ReactNode; 
+  priority?: 'polite' | 'assertive' 
+}) {
+  return (
+    <div
+      aria-live={priority}
+      aria-atomic="true"
+      className="sr-only"
+    >
+      {children}
+    </div>
+  );
+}

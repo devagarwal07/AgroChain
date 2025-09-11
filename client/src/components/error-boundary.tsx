@@ -37,11 +37,18 @@ export class ErrorBoundary extends Component<Props, State> {
       }
 
       return (
-        <div className="flex items-center justify-center min-h-[400px] p-4">
+        <div 
+          className="flex items-center justify-center min-h-[400px] p-4"
+          role="alert"
+          aria-live="assertive"
+        >
           <Card className="w-full max-w-md">
             <CardHeader>
               <div className="flex items-center space-x-2">
-                <AlertCircle className="h-5 w-5 text-destructive" />
+                <AlertCircle 
+                  className="h-5 w-5 text-destructive" 
+                  aria-hidden="true"
+                />
                 <CardTitle>Something went wrong</CardTitle>
               </div>
               <CardDescription>
@@ -60,8 +67,9 @@ export class ErrorBoundary extends Component<Props, State> {
                 onClick={this.handleRetry}
                 className="w-full"
                 variant="outline"
+                aria-label="Try loading this section again"
               >
-                <RefreshCw className="h-4 w-4 mr-2" />
+                <RefreshCw className="h-4 w-4 mr-2" aria-hidden="true" />
                 Try Again
               </Button>
             </CardContent>

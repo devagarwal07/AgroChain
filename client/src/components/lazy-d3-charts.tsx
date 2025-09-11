@@ -3,9 +3,6 @@ import { LoadingSpinner } from './loading-spinner';
 import { ErrorBoundary } from './error-boundary';
 
 // Lazy load D3.js charts for optimal performance
-const D3Charts = lazy(() => import('./d3-charts').then(module => ({
-  default: module
-})));
 
 // Individual chart lazy loading for granular optimization
 export const LazyYieldTrendChart = lazy(() => 

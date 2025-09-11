@@ -1,10 +1,12 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { Button } from "@/components/ui/button";
+import { AccessibleButton } from "@/components/accessible-button";
+import { AccessibleInput, AccessibleSelect } from "@/components/accessible-form";
+import { useAccessibility, ScreenReaderOnly } from "@/components/accessibility-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { Input } from "@/components/ui/input";
+import { SelectItem } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
@@ -30,6 +32,7 @@ type RegisterForm = z.infer<typeof registerSchema>;
 
 export default function AuthPage() {
   const { user, loginMutation, registerMutation } = useAuth();
+  const { announceToScreenReader, focusFirstError } = useAccessibility();
   const [activeTab, setActiveTab] = useState("login");
 
   const loginForm = useForm<LoginForm>({
@@ -55,12 +58,30 @@ export default function AuthPage() {
 
   const onLogin = (data: LoginForm) => {
     console.log('Login form submitted:', data);
-    loginMutation.mutate(data);
+    announceToScreenReader('Attempting to sign in...', 'polite');
+    loginMutation.mutate(data, {
+      onSuccess: () => {
+        announceToScreenReader('Successfully signed in. Redirecting to dashboard.', 'polite');
+      },
+      onError: (error: any) => {
+        announceToScreenReader(`Sign in failed: ${error?.message || 'Please check your credentials and try again.'}`, 'assertive');
+        focusFirstError();
+      }
+    });
   };
 
   const onRegister = (data: RegisterForm) => {
     const { confirmPassword, ...registerData } = data;
-    registerMutation.mutate(registerData);
+    announceToScreenReader('Creating your account...', 'polite');
+    registerMutation.mutate(registerData, {
+      onSuccess: () => {
+        announceToScreenReader('Account created successfully. You are now signed in.', 'polite');
+      },
+      onError: (error: any) => {
+        announceToScreenReader(`Account creation failed: ${error?.message || 'Please check your information and try again.'}`, 'assertive');
+        focusFirstError();
+      }
+    });
   };
 
   // Redirect if already logged in
@@ -75,8 +96,12 @@ export default function AuthPage() {
         <div className="w-full max-w-md space-y-6">
           <div className="text-center">
             <div className="flex items-center justify-center space-x-2 mb-4">
-              <div className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center">
-                <Sprout className="h-6 w-6 text-primary-foreground" />
+              <div 
+                className="w-10 h-10 bg-primary rounded-lg flex items-center justify-center"
+                role="img"
+                aria-label="AgroChain logo"
+              >
+                <Sprout className="h-6 w-6 text-primary-foreground" aria-hidden="true" />
               </div>
               <h1 className="text-3xl font-bold text-foreground">AgroChain</h1>
             </div>
@@ -86,12 +111,32 @@ export default function AuthPage() {
           </div>
 
           <Tabs value={activeTab} onValueChange={setActiveTab}>
-            <TabsList className="grid w-full grid-cols-2">
-              <TabsTrigger value="login" data-testid="tab-login">Sign In</TabsTrigger>
-              <TabsTrigger value="register" data-testid="tab-register">Register</TabsTrigger>
+            <TabsList 
+              className="grid w-full grid-cols-2"
+              role="tablist"
+              aria-label="Authentication options"
+            >
+              <TabsTrigger 
+                value="login" 
+                data-testid="tab-login"
+                role="tab"
+                aria-selected={activeTab === "login"}
+                aria-controls="login-panel"
+              >
+                Sign In
+              </TabsTrigger>
+              <TabsTrigger 
+                value="register" 
+                data-testid="tab-register"
+                role="tab"
+                aria-selected={activeTab === "register"}
+                aria-controls="register-panel"
+              >
+                Register
+              </TabsTrigger>
             </TabsList>
 
-            <TabsContent value="login">
+            <TabsContent value="login" id="login-panel" role="tabpanel" aria-labelledby="tab-login">
               <Card>
                 <CardHeader>
                   <CardTitle>Welcome Back</CardTitle>
@@ -100,47 +145,37 @@ export default function AuthPage() {
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="login-username">Username</Label>
-                      <Input
-                        id="login-username"
-                        data-testid="input-login-username"
-                        {...loginForm.register("username")}
-                        placeholder="Enter your username"
-                      />
-                      {loginForm.formState.errors.username && (
-                        <p className="text-sm text-destructive">
-                          {loginForm.formState.errors.username.message}
-                        </p>
-                      )}
-                    </div>
+                  <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4" noValidate aria-label="Sign in to your account">
+                    <AccessibleInput
+                      label="Username"
+                      placeholder="Enter your username"
+                      required
+                      error={loginForm.formState.errors.username?.message}
+                      data-testid="input-login-username"
+                      {...loginForm.register("username")}
+                    />
 
-                    <div className="space-y-2">
-                      <Label htmlFor="login-password">Password</Label>
-                      <Input
-                        id="login-password"
-                        data-testid="input-login-password"
-                        type="password"
-                        {...loginForm.register("password")}
-                        placeholder="Enter your password"
-                      />
-                      {loginForm.formState.errors.password && (
-                        <p className="text-sm text-destructive">
-                          {loginForm.formState.errors.password.message}
-                        </p>
-                      )}
-                    </div>
+                    <AccessibleInput
+                      label="Password"
+                      type="password"
+                      placeholder="Enter your password"
+                      required
+                      error={loginForm.formState.errors.password?.message}
+                      data-testid="input-login-password"
+                      {...loginForm.register("password")}
+                    />
 
-                    <Button
+                    <AccessibleButton
                       type="button"
                       className="w-full"
-                      disabled={loginMutation.isPending}
+                      loading={loginMutation.isPending}
+                      loadingText="Signing in..."
                       data-testid="button-login-submit"
                       onClick={() => loginForm.handleSubmit(onLogin)()}
+                      ariaLabel="Sign in to your account"
                     >
-                      {loginMutation.isPending ? "Signing in..." : "Sign In"}
-                    </Button>
+                      Sign In
+                    </AccessibleButton>
                   </form>
                 </CardContent>
               </Card>
@@ -156,124 +191,89 @@ export default function AuthPage() {
                 </CardHeader>
                 <CardContent>
                   <form onSubmit={registerForm.handleSubmit(onRegister)} className="space-y-4">
-                    <div className="space-y-2">
-                      <Label htmlFor="register-username">Username</Label>
-                      <Input
-                        id="register-username"
-                        data-testid="input-register-username"
-                        {...registerForm.register("username")}
-                        placeholder="Choose a username"
-                      />
-                      {registerForm.formState.errors.username && (
-                        <p className="text-sm text-destructive">
-                          {registerForm.formState.errors.username.message}
-                        </p>
-                      )}
-                    </div>
+                    <AccessibleInput
+                      label="Username"
+                      placeholder="Choose a username"
+                      required
+                      error={registerForm.formState.errors.username?.message}
+                      data-testid="input-register-username"
+                      {...registerForm.register("username")}
+                    />
 
-                    <div className="space-y-2">
-                      <Label htmlFor="register-email">Email</Label>
-                      <Input
-                        id="register-email"
-                        data-testid="input-register-email"
-                        type="email"
-                        {...registerForm.register("email")}
-                        placeholder="your@email.com"
-                      />
-                      {registerForm.formState.errors.email && (
-                        <p className="text-sm text-destructive">
-                          {registerForm.formState.errors.email.message}
-                        </p>
-                      )}
-                    </div>
+                    <AccessibleInput
+                      label="Email"
+                      type="email"
+                      placeholder="your@email.com"
+                      required
+                      error={registerForm.formState.errors.email?.message}
+                      data-testid="input-register-email"
+                      {...registerForm.register("email")}
+                    />
 
-                    <div className="space-y-2">
-                      <Label htmlFor="register-role">Role</Label>
-                      <Select
-                        defaultValue="farmer"
-                        onValueChange={(value) => registerForm.setValue("role", value)}
-                      >
-                        <SelectTrigger data-testid="select-register-role">
-                          <SelectValue placeholder="Select your role" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="farmer">Farmer</SelectItem>
-                          <SelectItem value="buyer">Buyer</SelectItem>
-                          <SelectItem value="admin">Admin</SelectItem>
-                        </SelectContent>
-                      </Select>
-                      {registerForm.formState.errors.role && (
-                        <p className="text-sm text-destructive">
-                          {registerForm.formState.errors.role.message}
-                        </p>
-                      )}
-                    </div>
+                    <AccessibleSelect
+                      label="Role"
+                      value={registerForm.watch("role") || "farmer"}
+                      onValueChange={(value) => registerForm.setValue("role", value)}
+                      required
+                      error={registerForm.formState.errors.role?.message}
+                      id="register-role"
+                    >
+                      <SelectItem value="farmer">Farmer</SelectItem>
+                      <SelectItem value="buyer">Buyer</SelectItem>
+                      <SelectItem value="admin">Admin</SelectItem>
+                    </AccessibleSelect>
 
                     {registerForm.watch("role") === "farmer" && (
                       <>
-                        <div className="space-y-2">
-                          <Label htmlFor="register-farmname">Farm Name</Label>
-                          <Input
-                            id="register-farmname"
-                            data-testid="input-register-farmname"
-                            {...registerForm.register("farmName")}
-                            placeholder="Your farm name"
-                          />
-                        </div>
+                        <AccessibleInput
+                          label="Farm Name"
+                          placeholder="Your farm name"
+                          error={registerForm.formState.errors.farmName?.message}
+                          data-testid="input-register-farmname"
+                          {...registerForm.register("farmName")}
+                        />
 
-                        <div className="space-y-2">
-                          <Label htmlFor="register-location">Location</Label>
-                          <Input
-                            id="register-location"
-                            data-testid="input-register-location"
-                            {...registerForm.register("location")}
-                            placeholder="City, State"
-                          />
-                        </div>
+                        <AccessibleInput
+                          label="Location"
+                          placeholder="City, State"
+                          error={registerForm.formState.errors.location?.message}
+                          data-testid="input-register-location"
+                          {...registerForm.register("location")}
+                        />
                       </>
                     )}
 
-                    <div className="space-y-2">
-                      <Label htmlFor="register-password">Password</Label>
-                      <Input
-                        id="register-password"
-                        data-testid="input-register-password"
-                        type="password"
-                        {...registerForm.register("password")}
-                        placeholder="Create a password"
-                      />
-                      {registerForm.formState.errors.password && (
-                        <p className="text-sm text-destructive">
-                          {registerForm.formState.errors.password.message}
-                        </p>
-                      )}
-                    </div>
+                    <AccessibleInput
+                      label="Password"
+                      type="password"
+                      placeholder="Create a password"
+                      required
+                      error={registerForm.formState.errors.password?.message}
+                      data-testid="input-register-password"
+                      {...registerForm.register("password")}
+                    />
 
-                    <div className="space-y-2">
-                      <Label htmlFor="register-confirm-password">Confirm Password</Label>
-                      <Input
-                        id="register-confirm-password"
-                        data-testid="input-register-confirm-password"
-                        type="password"
-                        {...registerForm.register("confirmPassword")}
-                        placeholder="Confirm your password"
-                      />
-                      {registerForm.formState.errors.confirmPassword && (
-                        <p className="text-sm text-destructive">
-                          {registerForm.formState.errors.confirmPassword.message}
-                        </p>
-                      )}
-                    </div>
+                    <AccessibleInput
+                      label="Confirm Password"
+                      type="password"
+                      placeholder="Confirm your password"
+                      required
+                      error={registerForm.formState.errors.confirmPassword?.message}
+                      data-testid="input-register-confirm-password"
+                      {...registerForm.register("confirmPassword")}
+                    />
 
-                    <Button
+                    <AccessibleButton
                       type="button"
                       className="w-full"
-                      disabled={registerMutation.isPending}
+                      loading={registerMutation.isPending}
+                      loadingText="Creating account..."
                       data-testid="button-register-submit"
                       onClick={() => registerForm.handleSubmit(onRegister)()}
+                      ariaLabel="Create your account"
                     >
-                      {registerMutation.isPending ? "Creating account..." : "Create Account"}
-                    </Button>
+                      Create Account
+                    </AccessibleButton>
                   </form>
                 </CardContent>
               </Card>

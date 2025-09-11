@@ -5,6 +5,8 @@ import { Toaster } from "@/components/ui/toaster";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { AuthProvider } from "@/hooks/use-auth";
 import { ThemeProvider } from "@/components/theme-provider";
+import { AccessibilityProvider } from "@/components/accessibility-provider";
+import { SkipNavigation } from "@/components/skip-navigation";
 import { PortalSelector } from "@/components/portal-selector";
 import { ProtectedRoute } from "@/lib/protected-route";
 import { useState, Suspense, lazy } from "react";
@@ -33,7 +35,12 @@ function Router() {
         onPortalChange={handlePortalChange} 
       />
       
-      <div className={`portal-transition ${currentPortal === "consumer" ? "active" : "hidden"}`}>
+      <div 
+        className={`portal-transition ${currentPortal === "consumer" ? "active" : "hidden"}`}
+        role="main"
+        aria-label="Consumer Portal"
+        id="consumer-main-content"
+      >
         <ErrorBoundary>
           <Suspense fallback={<LoadingSpinner text="Loading Consumer Portal..." />}>
             <Switch>
@@ -45,7 +52,12 @@ function Router() {
         </ErrorBoundary>
       </div>
 
-      <div className={`portal-transition ${currentPortal === "ops" ? "active" : "hidden"}`}>
+      <div 
+        className={`portal-transition ${currentPortal === "ops" ? "active" : "hidden"}`}
+        role="main"
+        aria-label="Operations Console"
+        id="ops-main-content"
+      >
         <ErrorBoundary>
           <Suspense fallback={<LoadingSpinner text="Loading Operations Console..." />}>
             <Switch>
@@ -64,12 +76,15 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
-        <AuthProvider>
-          <TooltipProvider>
-            <Toaster />
-            <Router />
-          </TooltipProvider>
-        </AuthProvider>
+        <AccessibilityProvider>
+          <AuthProvider>
+            <TooltipProvider>
+              <SkipNavigation />
+              <Toaster />
+              <Router />
+            </TooltipProvider>
+          </AuthProvider>
+        </AccessibilityProvider>
       </ThemeProvider>
     </QueryClientProvider>
   );

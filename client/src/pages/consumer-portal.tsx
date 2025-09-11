@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
+import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { QrScanner } from "../components/qr-scanner";
 import { useAuth } from "@/hooks/use-auth";
 import { ProduceLot } from "@shared/schema";
@@ -16,13 +17,15 @@ import {
   Calendar, 
   Award,
   Truck,
-  ShoppingCart
+  ShoppingCart,
+  Menu
 } from "lucide-react";
 
 export default function ConsumerPortal() {
   const { user, logoutMutation } = useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [showQrScanner, setShowQrScanner] = useState(false);
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
 
   const { data: produceLots = [], isLoading } = useQuery<ProduceLot[]>({
     queryKey: ["/api/produce-lots"],
@@ -37,13 +40,13 @@ export default function ConsumerPortal() {
     <div className="min-h-screen bg-background">
       {/* Header */}
       <header className="bg-card border-b border-border shadow-sm">
-        <div className="max-w-7xl mx-auto px-6 py-4">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 py-3 sm:py-4">
           <div className="flex items-center justify-between">
-            <div className="flex items-center space-x-3">
-              <div className="w-8 h-8 bg-primary rounded-lg flex items-center justify-center">
-                <Sprout className="h-5 w-5 text-primary-foreground" />
+            <div className="flex items-center space-x-2 sm:space-x-3">
+              <div className="w-7 h-7 sm:w-8 sm:h-8 bg-primary rounded-lg flex items-center justify-center">
+                <Sprout className="h-4 w-4 sm:h-5 sm:w-5 text-primary-foreground" />
               </div>
-              <h1 className="text-2xl font-bold text-foreground">AgroChain</h1>
+              <h1 className="text-xl sm:text-2xl font-bold text-foreground">AgroChain</h1>
             </div>
             <nav className="hidden md:flex space-x-8">
               <a href="#marketplace" className="text-muted-foreground hover:text-foreground font-medium">
@@ -56,12 +59,53 @@ export default function ConsumerPortal() {
                 About
               </a>
             </nav>
-            <div className="flex items-center space-x-4">
+            
+            {/* Mobile Navigation */}
+            <Sheet open={mobileMenuOpen} onOpenChange={setMobileMenuOpen}>
+              <SheetTrigger asChild>
+                <Button variant="ghost" size="sm" className="md:hidden" data-testid="button-mobile-menu">
+                  <Menu className="h-5 w-5" />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-[250px]">
+                <SheetHeader>
+                  <SheetTitle>Navigation</SheetTitle>
+                </SheetHeader>
+                <nav className="flex flex-col space-y-4 mt-6">
+                  <a 
+                    href="#marketplace" 
+                    className="text-foreground hover:text-primary font-medium py-2"
+                    onClick={() => setMobileMenuOpen(false)}
+                    data-testid="link-mobile-marketplace"
+                  >
+                    Marketplace
+                  </a>
+                  <a 
+                    href="#track" 
+                    className="text-foreground hover:text-primary font-medium py-2"
+                    onClick={() => setMobileMenuOpen(false)}
+                    data-testid="link-mobile-track"
+                  >
+                    Track Produce
+                  </a>
+                  <a 
+                    href="#about" 
+                    className="text-foreground hover:text-primary font-medium py-2"
+                    onClick={() => setMobileMenuOpen(false)}
+                    data-testid="link-mobile-about"
+                  >
+                    About
+                  </a>
+                </nav>
+              </SheetContent>
+            </Sheet>
+            <div className="flex items-center space-x-2 sm:space-x-4">
               {user ? (
                 <>
-                  <span className="text-sm text-muted-foreground">Welcome, {user.username}</span>
+                  <span className="hidden sm:inline text-sm text-muted-foreground">Welcome, {user.username}</span>
                   <Button 
                     variant="outline" 
+                    size="sm"
                     onClick={() => logoutMutation.mutate()}
                     data-testid="button-logout"
                   >
@@ -70,8 +114,8 @@ export default function ConsumerPortal() {
                 </>
               ) : (
                 <>
-                  <Button variant="ghost">Sign In</Button>
-                  <Button>Register</Button>
+                  <Button variant="ghost" size="sm" className="hidden sm:inline-flex">Sign In</Button>
+                  <Button size="sm">Register</Button>
                 </>
               )}
             </div>
@@ -80,35 +124,35 @@ export default function ConsumerPortal() {
       </header>
 
       {/* Hero Section */}
-      <section className="relative py-20 bg-gradient-to-br from-accent/30 via-background to-muted/30">
+      <section className="relative py-12 sm:py-20 bg-gradient-to-br from-accent/30 via-background to-muted/30">
         <div className="absolute inset-0 bg-cover bg-center opacity-20" 
              style={{backgroundImage: "url('https://images.unsplash.com/photo-1500651230702-0e2d8a49d4ad?ixlib=rb-4.0.3&auto=format&fit=crop&w=1920&h=1080')"}}></div>
-        <div className="relative max-w-7xl mx-auto px-6">
+        <div className="relative max-w-7xl mx-auto px-4 sm:px-6">
           <div className="text-center max-w-4xl mx-auto">
-            <h2 className="text-4xl md:text-6xl font-bold mb-6 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent">
+            <h2 className="text-3xl sm:text-4xl md:text-6xl font-bold mb-4 sm:mb-6 bg-gradient-to-r from-primary to-secondary bg-clip-text text-transparent leading-tight">
               From Farm to Table, Every Step Verified
             </h2>
-            <p className="text-xl text-muted-foreground mb-8 leading-relaxed">
+            <p className="text-lg sm:text-xl text-muted-foreground mb-6 sm:mb-8 leading-relaxed px-4 sm:px-0">
               Experience complete transparency in your food supply chain with blockchain-powered traceability. 
               Connect directly with farmers, track your produce in real-time, and ensure quality every step of the way.
             </p>
-            <div className="flex flex-col sm:flex-row gap-4 justify-center">
+            <div className="flex flex-col sm:flex-row gap-3 sm:gap-4 justify-center max-w-md sm:max-w-none mx-auto">
               <Button 
                 size="lg" 
-                className="text-lg px-8 py-4"
+                className="text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4 w-full sm:w-auto"
                 onClick={() => setShowQrScanner(true)}
                 data-testid="button-track-produce"
               >
-                <Search className="mr-2 h-5 w-5" />
+                <Search className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
                 Track Your Produce
               </Button>
               <Button 
                 variant="outline" 
                 size="lg" 
-                className="text-lg px-8 py-4"
+                className="text-base sm:text-lg px-6 sm:px-8 py-3 sm:py-4 w-full sm:w-auto"
                 data-testid="button-browse-marketplace"
               >
-                <Store className="mr-2 h-5 w-5" />
+                <Store className="mr-2 h-4 w-4 sm:h-5 sm:w-5" />
                 Browse Marketplace
               </Button>
             </div>
@@ -117,16 +161,16 @@ export default function ConsumerPortal() {
       </section>
 
       {/* QR Code Traceability Section */}
-      <section id="track" className="py-16 bg-card">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-12">
-            <h3 className="text-3xl font-bold mb-4">Instant Traceability</h3>
-            <p className="text-muted-foreground max-w-2xl mx-auto">
+      <section id="track" className="py-12 sm:py-16 bg-card">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center mb-8 sm:mb-12">
+            <h3 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4">Instant Traceability</h3>
+            <p className="text-muted-foreground max-w-2xl mx-auto px-4 sm:px-0">
               Simply scan the QR code on your produce to see its complete journey from farm to your table
             </p>
           </div>
           
-          <div className="grid md:grid-cols-2 gap-12 items-center">
+          <div className="grid md:grid-cols-2 gap-8 md:gap-12 items-center">
             <div className="space-y-6">
               <Card className="bg-muted">
                 <CardHeader>
@@ -161,12 +205,12 @@ export default function ConsumerPortal() {
             </div>
             
             <div className="flex justify-center">
-              <Card className="border-2 border-dashed border-border text-center p-8">
-                <div className="w-48 h-48 mx-auto mb-4 bg-muted rounded-lg flex items-center justify-center">
-                  <Camera className="h-16 w-16 text-muted-foreground" />
+              <Card className="border-2 border-dashed border-border text-center p-6 sm:p-8 w-full max-w-sm">
+                <div className="w-32 h-32 sm:w-48 sm:h-48 mx-auto mb-4 bg-muted rounded-lg flex items-center justify-center">
+                  <Camera className="h-12 w-12 sm:h-16 sm:w-16 text-muted-foreground" />
                 </div>
-                <p className="text-muted-foreground mb-4">QR Code Scanner</p>
-                <Button onClick={() => setShowQrScanner(true)} data-testid="button-scan-qr">
+                <p className="text-muted-foreground mb-4 text-sm sm:text-base">QR Code Scanner</p>
+                <Button onClick={() => setShowQrScanner(true)} data-testid="button-scan-qr" className="w-full sm:w-auto">
                   <Camera className="mr-2 h-4 w-4" />
                   Scan Code
                 </Button>
@@ -177,14 +221,14 @@ export default function ConsumerPortal() {
       </section>
 
       {/* Marketplace Preview */}
-      <section id="marketplace" className="py-16 bg-muted/30">
-        <div className="max-w-7xl mx-auto px-6">
-          <div className="text-center mb-12">
-            <h3 className="text-3xl font-bold mb-4">Fresh from Local Farms</h3>
+      <section id="marketplace" className="py-12 sm:py-16 bg-muted/30">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6">
+          <div className="text-center mb-8 sm:mb-12">
+            <h3 className="text-2xl sm:text-3xl font-bold mb-3 sm:mb-4">Fresh from Local Farms</h3>
             <p className="text-muted-foreground">Direct from farmers to your table</p>
           </div>
 
-          <div className="mb-8 max-w-md mx-auto">
+          <div className="mb-6 sm:mb-8 max-w-md mx-auto px-4 sm:px-0">
             <div className="relative">
               <Search className="absolute left-3 top-1/2 transform -translate-y-1/2 text-muted-foreground h-4 w-4" />
               <Input
@@ -198,7 +242,7 @@ export default function ConsumerPortal() {
           </div>
           
           {isLoading ? (
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
               {[...Array(6)].map((_, i) => (
                 <Card key={i} className="animate-pulse">
                   <div className="h-48 bg-muted"></div>
@@ -211,9 +255,9 @@ export default function ConsumerPortal() {
               ))}
             </div>
           ) : (
-            <div className="grid md:grid-cols-3 gap-6">
+            <div className="grid sm:grid-cols-2 md:grid-cols-3 gap-4 sm:gap-6">
               {filteredLots.length === 0 ? (
-                <div className="col-span-3 text-center py-12">
+                <div className="col-span-full text-center py-12">
                   <p className="text-muted-foreground">No produce found matching your search.</p>
                 </div>
               ) : (

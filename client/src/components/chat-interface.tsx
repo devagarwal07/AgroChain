@@ -9,6 +9,7 @@ import { useToast } from "@/hooks/use-toast";
 import { useWebSocket } from "@/hooks/use-websocket";
 import { useAuth } from "@/hooks/use-auth";
 import { apiRequest, queryClient } from "@/lib/queryClient";
+import { encryptMessage, decryptMessage } from "@/lib/encryption";
 import { ChatMessage } from "@shared/schema";
 import { Lock, Send } from "lucide-react";
 
@@ -27,21 +28,10 @@ export function ChatInterface() {
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { subscribe } = useWebSocket("/ws");
 
-  // Mock chat sessions (in real app, this would come from API)
-  const chatSessions: ChatSession[] = [
-    {
-      lotId: "lot-001",
-      lotDescription: "LOT-2024-001 Discussion",
-      participants: "Green Valley ↔ Fresh Market Co.",
-      hasUnread: true,
-    },
-    {
-      lotId: "lot-003",
-      lotDescription: "LOT-2024-003 Discussion",
-      participants: "Organic Farms ↔ City Grocers",
-      hasUnread: false,
-    },
-  ];
+  // Fetch real chat sessions from API
+  const { data: chatSessions = [] } = useQuery<ChatSession[]>({
+    queryKey: ["/api/chat-sessions"],
+  });
 
   const { data: messages = [] } = useQuery<ChatMessage[]>({
     queryKey: ["/api/lots", selectedLot, "messages"],
@@ -49,8 +39,12 @@ export function ChatInterface() {
   });
 
   const sendMessageMutation = useMutation({
-    mutationFn: async (encryptedContent: string) => {
+    mutationFn: async (messageText: string) => {
       if (!selectedLot) throw new Error("No lot selected");
+      
+      // Encrypt the message before sending
+      const encryptedContent = encryptMessage(messageText, selectedLot);
+      
       const res = await apiRequest("POST", `/api/lots/${selectedLot}/messages`, {
         encryptedContent,
       });
@@ -60,6 +54,10 @@ export function ChatInterface() {
       setNewMessage("");
       queryClient.invalidateQueries({ 
         queryKey: ["/api/lots", selectedLot, "messages"] 
+      });
+      // Also invalidate chat sessions to update unread status
+      queryClient.invalidateQueries({ 
+        queryKey: ["/api/chat-sessions"] 
       });
     },
     onError: (error) => {
@@ -73,11 +71,17 @@ export function ChatInterface() {
 
   useEffect(() => {
     const unsubscribe = subscribe("new_message", (data) => {
+      // Invalidate messages for the lot if we're viewing it
       if (data.lotId === selectedLot) {
         queryClient.invalidateQueries({ 
           queryKey: ["/api/lots", selectedLot, "messages"] 
         });
       }
+      
+      // Always invalidate chat sessions to update unread counts
+      queryClient.invalidateQueries({ 
+        queryKey: ["/api/chat-sessions"] 
+      });
     });
 
     return unsubscribe;
@@ -90,16 +94,18 @@ export function ChatInterface() {
   const handleSendMessage = () => {
     if (!newMessage.trim()) return;
     
-    // In a real app, you would encrypt the message here
-    const encryptedContent = btoa(newMessage); // Simple base64 encoding for demo
-    sendMessageMutation.mutate(encryptedContent);
+    // Send the plain text message - encryption happens in the mutation
+    sendMessageMutation.mutate(newMessage.trim());
   };
 
-  const decryptMessage = (encryptedContent: string): string => {
+  const handleDecryptMessage = (encryptedContent: string): string => {
+    if (!selectedLot) return "Failed to decrypt message";
+    
     try {
-      // In a real app, you would decrypt the message here
-      return atob(encryptedContent); // Simple base64 decoding for demo
-    } catch {
+      // Use the AES decryption function
+      return decryptMessage(encryptedContent, selectedLot);
+    } catch (error) {
+      console.error('Decryption error:', error);
       return "Failed to decrypt message";
     }
   };
@@ -148,7 +154,7 @@ export function ChatInterface() {
                 </CardTitle>
                 <div className="flex items-center gap-2 text-xs text-muted-foreground">
                   <Lock className="h-3 w-3" />
-                  <span>End-to-End Encrypted</span>
+                  <span>Secure Chat</span>
                 </div>
               </div>
             </CardHeader>
@@ -183,7 +189,7 @@ export function ChatInterface() {
                               }`}
                             >
                               <p className="text-sm">
-                                {decryptMessage(message.encryptedContent)}
+                                {handleDecryptMessage(message.encryptedContent)}
                               </p>
                             </div>
                             <p

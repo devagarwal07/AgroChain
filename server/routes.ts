@@ -1,6 +1,7 @@
 import type { Express } from "express";
 import { createServer, type Server } from "http";
 import { WebSocketServer, WebSocket } from "ws";
+import { parse as parseCookie } from "cookie";
 import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { insertProduceLotSchema, insertBidSchema, insertDeliverySchema, insertChatMessageSchema, locationUpdateSchema } from "@shared/schema";
@@ -58,6 +59,54 @@ export function registerRoutes(app: Express): Server {
       next();
     } catch (error) {
       res.status(500).json({ message: "Failed to verify delivery access" });
+    }
+  };
+
+  // Middleware to check chat message access authorization
+  const requireChatAccess = async (req: any, res: any, next: any) => {
+    if (!req.isAuthenticated()) {
+      return res.status(401).json({ message: "Authentication required" });
+    }
+    
+    try {
+      const lot = await storage.getProduceLot(req.params.lotId);
+      if (!lot) {
+        return res.status(404).json({ message: "Lot not found" });
+      }
+      
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+      
+      // Allow admin access
+      if (userRole === "admin") {
+        return next();
+      }
+      
+      // Check if user is the farmer who owns the lot
+      if (lot.farmerId === userId) {
+        return next();
+      }
+      
+      // Check if user is a buyer with an active bid on this lot
+      if (userRole === "buyer") {
+        const userBids = await storage.getBidsForLot(req.params.lotId);
+        const hasActiveBid = userBids.some(bid => 
+          bid.buyerId === userId && bid.status === "active"
+        );
+        
+        if (hasActiveBid) {
+          return next();
+        }
+      }
+      
+      // If none of the above conditions are met, deny access
+      return res.status(403).json({
+        message: "Access denied. Only lot farmers and buyers with active bids can access chat messages."
+      });
+      
+    } catch (error) {
+      console.error('Chat access verification error:', error);
+      res.status(500).json({ message: "Failed to verify chat access" });
     }
   };
 
@@ -183,9 +232,10 @@ export function registerRoutes(app: Express): Server {
         await storage.updateProduceLotStatus(req.params.lotId, "bidding");
       }
       
-      // 9. Broadcast bid update via WebSocket
-      wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
+      // 9. Broadcast bid update via WebSocket (bidding is public info)
+      (wss.clients as Set<AuthenticatedWebSocket>).forEach((client) => {
+        if (client.readyState === WebSocket.OPEN && 
+            client.subscribedLots?.has(req.params.lotId)) {
           client.send(JSON.stringify({
             type: "bid_placed",
             data: { lotId: req.params.lotId, bid },
@@ -272,7 +322,74 @@ export function registerRoutes(app: Express): Server {
   });
 
   // Chat API
-  app.get("/api/lots/:lotId/messages", requireAuth, async (req, res) => {
+  app.get("/api/chat-sessions", requireAuth, async (req, res) => {
+    try {
+      const userId = req.user!.id;
+      const userRole = req.user!.role;
+      
+      // Get lots where user is either farmer or has placed bids
+      const allLots = await storage.getAllProduceLots();
+      const userBids = await storage.getBidsByBuyer(userId);
+      
+      const chatSessions = [];
+      
+      for (const lot of allLots) {
+        let shouldInclude = false;
+        let otherParty = "";
+        
+        if (userRole === "farmer" && lot.farmerId === userId) {
+          // Farmer owns this lot - check if there are any bids
+          const lotBids = await storage.getBidsForLot(lot.id);
+          if (lotBids.length > 0) {
+            shouldInclude = true;
+            // Get the most recent bidder
+            const recentBid = lotBids.sort((a, b) => new Date(b.placedAt || 0).getTime() - new Date(a.placedAt || 0).getTime())[0];
+            const bidder = await storage.getUser(recentBid.buyerId);
+            otherParty = bidder ? `${bidder.username} (Buyer)` : "Unknown Buyer";
+          }
+        } else if (userRole === "buyer") {
+          // Check if user has bid on this lot
+          const userBidOnLot = userBids.find(bid => bid.lotId === lot.id);
+          if (userBidOnLot) {
+            shouldInclude = true;
+            const farmer = await storage.getUser(lot.farmerId);
+            otherParty = farmer ? `${farmer.farmName || farmer.username} (Farmer)` : "Unknown Farmer";
+          }
+        }
+        
+        if (shouldInclude) {
+          // Check for unread messages (simplified - just check if there are recent messages)
+          const messages = await storage.getChatMessagesForLot(lot.id);
+          const hasUnread = messages.some(msg => 
+            msg.senderId !== userId && 
+            new Date(msg.timestamp || 0).getTime() > Date.now() - 3600000 // Last hour
+          );
+          
+          chatSessions.push({
+            lotId: lot.id,
+            lotDescription: `${lot.produceType} (${lot.quantity} ${lot.unit})`,
+            participants: otherParty,
+            hasUnread,
+            lastMessage: messages.length > 0 ? messages[messages.length - 1] : null
+          });
+        }
+      }
+      
+      // Sort by most recent activity
+      chatSessions.sort((a, b) => {
+        const aTime = a.lastMessage?.timestamp ? new Date(a.lastMessage.timestamp).getTime() : 0;
+        const bTime = b.lastMessage?.timestamp ? new Date(b.lastMessage.timestamp).getTime() : 0;
+        return bTime - aTime;
+      });
+      
+      res.json(chatSessions);
+    } catch (error) {
+      console.error('Chat sessions error:', error);
+      res.status(500).json({ message: "Failed to fetch chat sessions" });
+    }
+  });
+
+  app.get("/api/lots/:lotId/messages", requireAuth, requireChatAccess, async (req, res) => {
     try {
       const messages = await storage.getChatMessagesForLot(req.params.lotId);
       res.json(messages);
@@ -281,7 +398,7 @@ export function registerRoutes(app: Express): Server {
     }
   });
 
-  app.post("/api/lots/:lotId/messages", csrfProtection(), requireAuth, async (req, res) => {
+  app.post("/api/lots/:lotId/messages", csrfProtection(), requireAuth, requireChatAccess, async (req, res) => {
     try {
       const messageData = insertChatMessageSchema.parse({
         ...req.body,
@@ -292,14 +409,10 @@ export function registerRoutes(app: Express): Server {
         senderId: req.user!.id,
       });
 
-      // Broadcast message via WebSocket
-      wss.clients.forEach((client) => {
-        if (client.readyState === WebSocket.OPEN) {
-          client.send(JSON.stringify({
-            type: "new_message",
-            data: { lotId: req.params.lotId, message },
-          }));
-        }
+      // Broadcast message via WebSocket to authorized participants only
+      await broadcastToLotParticipants(req.params.lotId, {
+        type: "new_message",
+        data: { lotId: req.params.lotId, message },
       });
 
       res.status(201).json(message);
@@ -395,37 +508,219 @@ export function registerRoutes(app: Express): Server {
 
   const httpServer = createServer(app);
 
-  // WebSocket setup
+  // WebSocket client tracking with authenticated user session info
+  interface AuthenticatedWebSocket extends WebSocket {
+    userId?: string; // Server-verified user ID from session, not client-controlled
+    subscribedLots?: Set<string>;
+    subscribedDeliveries?: Set<string>;
+  }
+
+  // WebSocket setup with session-based authentication
   const wss = new WebSocketServer({ 
     server: httpServer, 
-    path: '/ws' 
+    path: '/ws'
   });
 
-  wss.on('connection', (ws) => {
-    console.log('WebSocket client connected');
+  // Helper function to check if user can access a lot's chat
+  const canAccessLotChat = async (userId: string, lotId: string): Promise<boolean> => {
+    try {
+      const lot = await storage.getProduceLot(lotId);
+      if (!lot) return false;
+      
+      // Allow lot owner (farmer)
+      if (lot.farmerId === userId) return true;
+      
+      // Allow buyers with active bids
+      const bids = await storage.getBidsForLot(lotId);
+      const hasActiveBid = bids.some(bid => 
+        bid.buyerId === userId && bid.status === "active"
+      );
+      
+      return hasActiveBid;
+    } catch (error) {
+      console.error('Error checking lot chat access:', error);
+      return false;
+    }
+  };
+
+  // Helper function to broadcast to authorized participants only
+  const broadcastToLotParticipants = async (lotId: string, message: any) => {
+    const authorizedClients: AuthenticatedWebSocket[] = [];
     
-    ws.on('message', (message) => {
-      try {
-        const data = JSON.parse(message.toString());
-        console.log('Received WebSocket message:', data);
+    for (const client of Array.from(wss.clients) as AuthenticatedWebSocket[]) {
+      if (client.readyState === WebSocket.OPEN && 
+          client.userId && 
+          client.subscribedLots?.has(lotId)) {
         
-        // Handle different message types
-        switch (data.type) {
-          case 'subscribe_tracking':
-            // Subscribe to tracking updates
-            break;
-          case 'subscribe_bidding':
-            // Subscribe to bidding updates
-            break;
+        // Double-check authorization before sending
+        const canAccess = await canAccessLotChat(client.userId, lotId);
+        if (canAccess) {
+          authorizedClients.push(client);
         }
+      }
+    }
+    
+    // Send to authorized clients only
+    authorizedClients.forEach(client => {
+      try {
+        client.send(JSON.stringify(message));
       } catch (error) {
-        console.error('Error parsing WebSocket message:', error);
+        console.error('Error sending WebSocket message:', error);
       }
     });
+  };
 
-    ws.on('close', () => {
-      console.log('WebSocket client disconnected');
-    });
+  // Session verification utility for WebSocket upgrade
+  const verifyWebSocketSession = async (req: any): Promise<any> => {
+    try {
+      // Get the session store from Express app
+      const sessionStore = (storage as any).sessionStore;
+      if (!sessionStore) {
+        console.error('Session store not found');
+        return null;
+      }
+      
+      // Parse cookies
+      const cookies = req.headers.cookie ? parseCookie(req.headers.cookie) : {};
+      const sessionCookieName = 'connect.sid'; // Default session cookie name
+      const sessionId = cookies[sessionCookieName];
+      
+      if (!sessionId) {
+        console.log('No session cookie found in WebSocket request');
+        return null;
+      }
+      
+      // Extract actual session ID (remove signature if signed)
+      let actualSessionId = sessionId;
+      if (sessionId.startsWith('s:')) {
+        // Remove signature prefix for express-session
+        actualSessionId = sessionId.substring(2, sessionId.indexOf('.'));
+      }
+      
+      // Get session data from store
+      return new Promise((resolve) => {
+        sessionStore.get(actualSessionId, async (err: any, sessionData: any) => {
+          if (err || !sessionData) {
+            console.log('Session not found or error:', err);
+            resolve(null);
+            return;
+          }
+          
+          // Check if user is authenticated via Passport
+          if (sessionData.passport && sessionData.passport.user) {
+            try {
+              const user = await storage.getUser(sessionData.passport.user);
+              resolve(user);
+            } catch (error) {
+              console.error('Error retrieving user:', error);
+              resolve(null);
+            }
+          } else {
+            resolve(null);
+          }
+        });
+      });
+    } catch (error) {
+      console.error('Session verification error:', error);
+      return null;
+    }
+  };
+
+  wss.on('connection', async (ws: AuthenticatedWebSocket, req: any) => {
+    console.log('WebSocket connection attempt from:', req.socket.remoteAddress);
+    
+    try {
+      // Verify session and authenticate user
+      const user = await verifyWebSocketSession(req);
+      
+      if (!user) {
+        console.log('Unauthenticated WebSocket connection attempt, closing');
+        ws.close(1008, 'Authentication required'); // 1008 = Policy Violation
+        return;
+      }
+      
+      // Bind WebSocket to authenticated user (server-verified, not client-controlled)
+      ws.userId = user.id;
+      console.log(`WebSocket client authenticated: User ${ws.userId} (${user.username}, ${user.role})`);
+      
+      ws.subscribedLots = new Set();
+      ws.subscribedDeliveries = new Set();
+      
+      // Send authentication success immediately (no client authenticate message needed)
+      ws.send(JSON.stringify({ 
+        type: 'auth_success', 
+        userId: ws.userId,
+        username: user.username,
+        role: user.role
+      }));
+      
+      ws.on('message', async (message) => {
+        try {
+          const data = JSON.parse(message.toString());
+          console.log(`WebSocket message from ${user.username} (${ws.userId}):`, data.type);
+          
+          // Handle subscription requests (authentication already verified)
+          switch (data.type) {
+            case 'subscribe_lot_chat':
+              if (data.lotId) {
+                const canAccess = await canAccessLotChat(ws.userId!, data.lotId);
+                if (canAccess) {
+                  ws.subscribedLots?.add(data.lotId);
+                  ws.send(JSON.stringify({ 
+                    type: 'subscription_success', 
+                    lotId: data.lotId 
+                  }));
+                  console.log(`User ${user.username} subscribed to lot chat: ${data.lotId}`);
+                } else {
+                  ws.send(JSON.stringify({ 
+                    type: 'subscription_error', 
+                    message: 'Not authorized for this lot chat' 
+                  }));
+                  console.log(`User ${user.username} denied access to lot chat: ${data.lotId}`);
+                }
+              }
+              break;
+              
+            case 'subscribe_tracking':
+              // Subscribe to tracking updates
+              if (data.deliveryId) {
+                ws.subscribedDeliveries?.add(data.deliveryId);
+                ws.send(JSON.stringify({ 
+                  type: 'subscription_success', 
+                  deliveryId: data.deliveryId 
+                }));
+                console.log(`User ${user.username} subscribed to delivery tracking: ${data.deliveryId}`);
+              }
+              break;
+              
+            case 'subscribe_bidding':
+              // Subscribe to bidding updates (public info)
+              if (data.lotId) {
+                ws.subscribedLots?.add(data.lotId);
+                ws.send(JSON.stringify({ 
+                  type: 'subscription_success', 
+                  lotId: data.lotId 
+                }));
+                console.log(`User ${user.username} subscribed to lot bidding: ${data.lotId}`);
+              }
+              break;
+              
+            default:
+              console.log(`Unknown WebSocket message type from ${user.username}: ${data.type}`);
+          }
+        } catch (error) {
+          console.error('Error parsing WebSocket message:', error);
+        }
+      });
+
+      ws.on('close', () => {
+        console.log(`WebSocket client disconnected: User ${user.username} (${ws.userId})`);
+      });
+      
+    } catch (error) {
+      console.error('WebSocket authentication error:', error);
+      ws.close(1011, 'Internal server error');
+    }
   });
 
   return httpServer;

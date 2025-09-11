@@ -2,6 +2,7 @@ import { type User, type InsertUser, type ProduceLot, type InsertProduceLot, typ
 import { randomUUID } from "crypto";
 import session from "express-session";
 import createMemoryStore from "memorystore";
+import { encryptMessage } from "./encryption";
 
 const MemoryStore = createMemoryStore(session);
 
@@ -294,6 +295,56 @@ export class MemStorage implements IStorage {
 
     testDeliveries.forEach(delivery => {
       this.deliveries.set(delivery.id, delivery);
+    });
+
+    // Create test chat messages for lots with active bidding using proper AES encryption
+    const testChatMessages = [
+      {
+        id: "msg1-id",
+        lotId: "lot4-id", // Fresh Carrots lot with bidding
+        senderId: "farmer1-id",
+        encryptedContent: encryptMessage("Hello! Thank you for your interest in our Fresh Carrots. They were harvested yesterday morning and are premium quality.", "lot4-id"),
+        timestamp: new Date(now.getTime() - 600000), // 10 minutes ago
+      },
+      {
+        id: "msg2-id",
+        lotId: "lot4-id",
+        senderId: "buyer1-id", 
+        encryptedContent: encryptMessage("Great! What's the storage conditions? Are they kept in refrigerated conditions?", "lot4-id"),
+        timestamp: new Date(now.getTime() - 480000), // 8 minutes ago
+      },
+      {
+        id: "msg3-id",
+        lotId: "lot4-id",
+        senderId: "farmer1-id",
+        encryptedContent: encryptMessage("Yes, they're stored at 32-35°F with 95% humidity. Perfect for maintaining freshness. We can arrange delivery within 24 hours of purchase.", "lot4-id"),
+        timestamp: new Date(now.getTime() - 360000), // 6 minutes ago
+      },
+      {
+        id: "msg4-id", 
+        lotId: "lot4-id",
+        senderId: "buyer1-id",
+        encryptedContent: encryptMessage("Excellent! That works perfectly for us. My current bid reflects the quality I'm seeing.", "lot4-id"),
+        timestamp: new Date(now.getTime() - 240000), // 4 minutes ago
+      },
+      {
+        id: "msg5-id",
+        lotId: "lot5-id", // Organic Lettuce lot
+        senderId: "buyer1-id",
+        encryptedContent: encryptMessage("Hi! I'm interested in your Organic Lettuce. Can you tell me more about the organic certification?", "lot5-id"),
+        timestamp: new Date(now.getTime() - 300000), // 5 minutes ago
+      },
+      {
+        id: "msg6-id",
+        lotId: "lot5-id",
+        senderId: "farmer1-id", 
+        encryptedContent: encryptMessage("Hello! Yes, we're USDA Organic certified. The lettuce is pesticide-free and grown with natural compost. Certificate number is available upon request.", "lot5-id"),
+        timestamp: new Date(now.getTime() - 180000), // 3 minutes ago
+      }
+    ];
+
+    testChatMessages.forEach(message => {
+      this.chatMessages.set(message.id, message);
     });
   }
 

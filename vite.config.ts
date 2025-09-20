@@ -3,6 +3,8 @@ import react from "@vitejs/plugin-react";
 import path from "path";
 import runtimeErrorOverlay from "@replit/vite-plugin-runtime-error-modal";
 
+const separate = process.env.SEPARATE_VITE === 'true';
+
 export default defineConfig({
   plugins: [
     react(),
@@ -24,6 +26,8 @@ export default defineConfig({
     },
   },
   root: path.resolve(import.meta.dirname, "client"),
+  // Ensure Vite also reads .env from project root (where .env currently lives)
+  envDir: path.resolve(import.meta.dirname),
   build: {
     outDir: path.resolve(import.meta.dirname, "dist/public"),
     emptyOutDir: true,
@@ -33,5 +37,19 @@ export default defineConfig({
       strict: true,
       deny: ["**/.*"],
     },
+    port: 5173,
+    proxy: separate ? (() => {
+      const apiPort = process.env.API_PORT || '3001';
+      return {
+        '/api': {
+          target: `http://localhost:${apiPort}`,
+          changeOrigin: true,
+        },
+        '/ws': {
+          target: `ws://localhost:${apiPort}`,
+          ws: true,
+        }
+      };
+    })() : undefined,
   },
 });

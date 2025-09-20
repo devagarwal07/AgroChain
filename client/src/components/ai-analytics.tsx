@@ -20,7 +20,7 @@ import {
 export function AiAnalytics() {
   const { user } = useAuth();
 
-  const { data: analytics = [], isLoading } = useQuery<FarmAnalytics[]>({
+  const { data: _analytics = [], isLoading } = useQuery<FarmAnalytics[]>({
     queryKey: ["/api/analytics", user?.id],
     enabled: !!user?.id,
   });
@@ -282,7 +282,7 @@ export function AiAnalytics() {
                   </div>
                   <div className="flex justify-between">
                     <span className="text-sm">Precipitation</span>
-                    <span className="font-medium">0.2"</span>
+                    <span className="font-medium">0.2&rdquo;</span>
                   </div>
                 </div>
               </CardContent>

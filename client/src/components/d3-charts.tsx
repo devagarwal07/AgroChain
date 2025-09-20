@@ -21,7 +21,7 @@ const useResizeObserver = (ref: React.RefObject<HTMLElement>) => {
     resizeObserver.observe(ref.current);
     
     return () => resizeObserver.disconnect();
-  }, [updateDimensions]);
+  }, [updateDimensions, ref]);
 
   return dimensions;
 };
@@ -214,7 +214,7 @@ export function YieldTrendChart({ data, width = 600, height = 300 }: YieldTrendC
       .style("fill", rootStyles.getPropertyValue('--foreground').trim() || 'hsl(120, 8%, 15%)')
       .text("Actual");
 
-  }, [data, chartWidth, chartHeight]);
+  }, [data, chartWidth, chartHeight, width, height]);
 
   return (
     <div ref={containerRef} className="w-full h-full min-h-[300px] relative">
@@ -240,9 +240,7 @@ export function HealthHeatmap({ data, width = 400, height = 300 }: HealthHeatmap
   const containerRef = useRef<HTMLDivElement>(null);
   const svgRef = useRef<SVGSVGElement>(null);
   const responsive = useResizeObserver(containerRef);
-  const [tooltip, setTooltip] = useState<{visible: boolean, x: number, y: number, content: string}>({
-    visible: false, x: 0, y: 0, content: ""
-  });
+  // Tooltip logic not yet implemented for heatmap; remove unused state to satisfy linter
   
   const chartWidth = responsive.width > 0 ? responsive.width : width;
   const chartHeight = responsive.width > 0 ? Math.min(responsive.height, 350) : height;
@@ -346,7 +344,7 @@ export function HealthHeatmap({ data, width = 400, height = 300 }: HealthHeatmap
       .style("fill", "hsl(120, 8%, 15%)")
       .text("Field Health Zones");
 
-  }, [data, chartWidth, chartHeight]);
+  }, [data, chartWidth, chartHeight, width, height]);
 
   return (
     <div ref={containerRef} className="w-full h-full min-h-[300px] relative flex justify-center">
@@ -356,14 +354,6 @@ export function HealthHeatmap({ data, width = 400, height = 300 }: HealthHeatmap
         height={chartHeight}
         className="bg-background"
       />
-      {tooltip.visible && (
-        <div 
-          className="absolute bg-gray-900 dark:bg-gray-100 text-white dark:text-gray-900 text-xs px-2 py-1 rounded pointer-events-none z-10 shadow-lg"
-          style={{ left: tooltip.x - 50, top: tooltip.y - 30 }}
-        >
-          {tooltip.content}
-        </div>
-      )}
     </div>
   );
 }

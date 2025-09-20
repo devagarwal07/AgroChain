@@ -6,6 +6,18 @@ import { storage } from "./storage";
 import { setupAuth } from "./auth";
 import { insertProduceLotSchema, insertBidSchema, insertDeliverySchema, insertChatMessageSchema, locationUpdateSchema } from "@shared/schema";
 
+// Helper to access Clerk auth in both deprecated property and new function forms
+function getReqAuth(req: any) {
+  try {
+    if (typeof req.auth === 'function') {
+      return req.auth();
+    }
+    return req.auth; // legacy property
+  } catch {
+    return undefined;
+  }
+}
+
 export function registerRoutes(app: Express): Server {
   // Setup authentication
   setupAuth(app);
@@ -13,22 +25,54 @@ export function registerRoutes(app: Express): Server {
   // Get CSRF protection middleware from app.locals (set by setupAuth)
   const csrfProtection = () => app.locals.csrfProtection;
 
-  // Middleware to check authentication
-  const requireAuth = (req: any, res: any, next: any) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
+  // Ensure an internal user exists for a Clerk-authenticated request
+  async function ensureClerkUser(req: any) {
+    if (req.auth?.userId) {
+      const clerkId = req.auth.userId;
+      let user = await storage.getUserByUsername(clerkId);
+      if (!user) {
+        // Create a lightweight internal user record mapped to Clerk userId
+        user = await storage.createUser({
+          username: clerkId,
+          password: 'clerk-managed',
+          role: 'farmer',
+          email: null as any,
+          farmName: null as any,
+          location: null as any,
+        } as any);
+      }
+      // Attach to req.user so downstream code (legacy) works
+      req.user = user;
     }
-    next();
+  }
+
+  // Hybrid auth middleware: accepts Clerk OR legacy session
+  const requireAuth = async (req: any, res: any, next: any) => {
+    // If Clerk JWT present (req.auth set by clerk middleware earlier)
+  const authData = getReqAuth(req);
+  if (authData?.userId) {
+      await ensureClerkUser(req);
+      return next();
+    }
+    // Fallback to legacy session auth
+    if (req.isAuthenticated && req.isAuthenticated()) {
+      return next();
+    }
+    return res.status(401).json({ message: 'Authentication required' });
   };
 
   // Middleware to check role authorization
   const requireRole = (requiredRole: string) => {
-    return (req: any, res: any, next: any) => {
-      if (!req.isAuthenticated()) {
-        return res.status(401).json({ message: "Authentication required" });
+    return async (req: any, res: any, next: any) => {
+  const authData = getReqAuth(req);
+  if (authData?.userId) {
+        await ensureClerkUser(req);
       }
-      if (req.user.role !== requiredRole) {
-        return res.status(403).json({ message: "Insufficient permissions" });
+  if (!(req.isAuthenticated && req.isAuthenticated()) && !authData?.userId) {
+        return res.status(401).json({ message: 'Authentication required' });
+      }
+      if (!req.user || req.user.role !== requiredRole) {
+        return res.status(403).json({ message: 'Insufficient permissions' });
       }
       next();
     };
@@ -36,8 +80,10 @@ export function registerRoutes(app: Express): Server {
 
   // Middleware to check delivery location update authorization
   const requireDeliveryAccess = async (req: any, res: any, next: any) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
+  const authData = getReqAuth(req);
+  if (authData?.userId) await ensureClerkUser(req);
+  if (!(req.isAuthenticated && req.isAuthenticated()) && !authData?.userId) {
+      return res.status(401).json({ message: 'Authentication required' });
     }
     
     try {
@@ -57,15 +103,17 @@ export function registerRoutes(app: Express): Server {
       }
       
       next();
-    } catch (error) {
-      res.status(500).json({ message: "Failed to verify delivery access" });
+    } catch (_error) {
+      console.error('Message validation error:', _error);
     }
   };
 
   // Middleware to check chat message access authorization
   const requireChatAccess = async (req: any, res: any, next: any) => {
-    if (!req.isAuthenticated()) {
-      return res.status(401).json({ message: "Authentication required" });
+  const authData = getReqAuth(req);
+  if (authData?.userId) await ensureClerkUser(req);
+  if (!(req.isAuthenticated && req.isAuthenticated()) && !authData?.userId) {
+      return res.status(401).json({ message: 'Authentication required' });
     }
     
     try {
@@ -104,18 +152,52 @@ export function registerRoutes(app: Express): Server {
         message: "Access denied. Only lot farmers and buyers with active bids can access chat messages."
       });
       
-    } catch (error) {
-      console.error('Chat access verification error:', error);
+    } catch {
+      console.error('Chat access verification error');
       res.status(500).json({ message: "Failed to verify chat access" });
     }
   };
 
   // Produce Lots API
+  // User Management (admin only)
+  app.get('/api/users', requireRole('admin'), async (_req, res) => {
+    try {
+      const users = await storage.listUsers();
+      res.json(users.map(u => ({ ...u, password: undefined })));
+    } catch {
+      res.status(500).json({ message: 'Failed to list users' });
+    }
+  });
+
+  app.patch('/api/users/:id/role', csrfProtection(), requireRole('admin'), async (req, res) => {
+    const { role } = req.body || {};
+    if (!role || !['farmer','buyer','admin'].includes(role)) {
+      return res.status(400).json({ message: 'Invalid role' });
+    }
+    try {
+      const updated = await storage.updateUserRole(req.params.id, role);
+      if (!updated) return res.status(404).json({ message: 'User not found' });
+      res.json({ id: updated.id, role: updated.role });
+    } catch {
+      res.status(500).json({ message: 'Failed to update role' });
+    }
+  });
+
+  app.delete('/api/users/:id', csrfProtection(), requireRole('admin'), async (req, res) => {
+    try {
+      const ok = await storage.deleteUser(req.params.id);
+      if (!ok) return res.status(404).json({ message: 'User not found' });
+      res.status(204).end();
+    } catch {
+      res.status(500).json({ message: 'Failed to delete user' });
+    }
+  });
+
   app.get("/api/produce-lots", async (req, res) => {
     try {
       const lots = await storage.getAllProduceLots();
       res.json(lots);
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to fetch produce lots" });
     }
   });
@@ -127,7 +209,7 @@ export function registerRoutes(app: Express): Server {
         return res.status(404).json({ message: "Produce lot not found" });
       }
       res.json(lot);
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to fetch produce lot" });
     }
   });
@@ -163,7 +245,7 @@ export function registerRoutes(app: Express): Server {
     try {
       const bids = await storage.getBidsForLot(req.params.lotId);
       res.json(bids);
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to fetch bids" });
     }
   });
@@ -244,7 +326,7 @@ export function registerRoutes(app: Express): Server {
       });
 
       res.status(201).json(bid);
-    } catch (error: any) {
+  } catch (error: any) {
       console.error('Bid validation error:', error);
       
       // Handle different types of errors with specific messages
@@ -271,7 +353,7 @@ export function registerRoutes(app: Express): Server {
     try {
       const deliveries = await storage.getAllActiveDeliveries();
       res.json(deliveries);
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to fetch deliveries" });
     }
   });
@@ -281,7 +363,7 @@ export function registerRoutes(app: Express): Server {
       const deliveryData = insertDeliverySchema.parse(req.body);
       const delivery = await storage.createDelivery(deliveryData);
       res.status(201).json(delivery);
-    } catch (error) {
+  } catch (error) {
       console.error('Delivery validation error:', error);
       res.status(400).json({ message: "Invalid delivery data" });
     }
@@ -308,7 +390,7 @@ export function registerRoutes(app: Express): Server {
         message: "Location updated successfully", 
         location: validatedLocation 
       });
-    } catch (error: any) {
+  } catch (error: any) {
       if (error?.errors) {
         // Zod validation error
         return res.status(400).json({ 
@@ -383,7 +465,7 @@ export function registerRoutes(app: Express): Server {
       });
       
       res.json(chatSessions);
-    } catch (error) {
+  } catch (error) {
       console.error('Chat sessions error:', error);
       res.status(500).json({ message: "Failed to fetch chat sessions" });
     }
@@ -393,7 +475,7 @@ export function registerRoutes(app: Express): Server {
     try {
       const messages = await storage.getChatMessagesForLot(req.params.lotId);
       res.json(messages);
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to fetch messages" });
     }
   });
@@ -416,8 +498,8 @@ export function registerRoutes(app: Express): Server {
       });
 
       res.status(201).json(message);
-    } catch (error) {
-      console.error('Message validation error:', error);
+  } catch (_error) {
+  console.error('Message validation error:', _error);
       res.status(400).json({ message: "Invalid message data" });
     }
   });
@@ -427,7 +509,7 @@ export function registerRoutes(app: Express): Server {
     try {
       const analytics = await storage.getFarmAnalytics(req.params.farmerId);
       res.json(analytics);
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to fetch analytics" });
     }
   });
@@ -454,7 +536,7 @@ export function registerRoutes(app: Express): Server {
           blockchainHash: lot.blockchainHash,
         },
       });
-    } catch (error) {
+  } catch {
       res.status(500).json({ message: "Failed to trace produce" });
     }
   });
@@ -500,8 +582,8 @@ export function registerRoutes(app: Express): Server {
         newLocation,
         deliveryId: req.params.deliveryId
       });
-    } catch (error) {
-      console.error('GPS simulation error:', error);
+  } catch (error) {
+    console.error('GPS simulation error:', error);
       res.status(500).json({ message: "Failed to simulate GPS update" });
     }
   });

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Badge } from "@/components/ui/badge";
 import { Sheet, SheetContent, SheetHeader, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
@@ -16,13 +16,13 @@ import {
   MapPin, 
   Calendar, 
   Award,
-  Truck,
   ShoppingCart,
   Menu
 } from "lucide-react";
 
 export default function ConsumerPortal() {
-  const { user, logoutMutation } = useAuth();
+  // Auth currently not used directly in this page; remove unused vars
+  useAuth();
   const [searchQuery, setSearchQuery] = useState("");
   const [showQrScanner, setShowQrScanner] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -100,24 +100,7 @@ export default function ConsumerPortal() {
               </SheetContent>
             </Sheet>
             <div className="flex items-center space-x-2 sm:space-x-4">
-              {user ? (
-                <>
-                  <span className="hidden sm:inline text-sm text-muted-foreground">Welcome, {user.username}</span>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => logoutMutation.mutate()}
-                    data-testid="button-logout"
-                  >
-                    Sign Out
-                  </Button>
-                </>
-              ) : (
-                <>
-                  <Button variant="ghost" size="sm" className="hidden sm:inline-flex">Sign In</Button>
-                  <Button size="sm">Register</Button>
-                </>
-              )}
+              {/* User authentication now handled by PortalSelector component */}
             </div>
           </div>
         </div>

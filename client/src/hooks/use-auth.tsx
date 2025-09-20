@@ -1,105 +1,52 @@
-import { createContext, ReactNode, useContext } from "react";
-import {
-  useQuery,
-  useMutation,
-  UseMutationResult,
-} from "@tanstack/react-query";
-import { insertUserSchema, User as SelectUser, InsertUser } from "@shared/schema";
-import { getQueryFn, apiRequest, queryClient, clearCsrfToken } from "../lib/queryClient";
-import { useToast } from "@/hooks/use-toast";
+import { createContext, ReactNode, useContext, useRef } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { User as SelectUser } from "@shared/schema";
+import { getQueryFn } from "../lib/queryClient";
 
 type AuthContextType = {
   user: SelectUser | null;
   isLoading: boolean;
   error: Error | null;
-  loginMutation: UseMutationResult<SelectUser, Error, LoginData>;
-  logoutMutation: UseMutationResult<void, Error, void>;
-  registerMutation: UseMutationResult<SelectUser, Error, InsertUser>;
+  loginMutation: any; // deprecated (Clerk handles)
+  logoutMutation: any;
+  registerMutation: any;
 };
 
-type LoginData = Pick<InsertUser, "username" | "password">;
+// Removed unused LoginData type (Clerk handles auth)
 
 export const AuthContext = createContext<AuthContextType | null>(null);
 
 export function AuthProvider({ children }: { children: ReactNode }) {
-  const { toast } = useToast();
+  const attemptedRef = useRef(false);
+
   const {
     data: user,
     error,
     isLoading,
-  } = useQuery<SelectUser | undefined, Error>({
+  } = useQuery<SelectUser | null, Error>({
     queryKey: ["/api/user"],
-    queryFn: getQueryFn({ on401: "returnNull" }),
+    queryFn: async (ctx): Promise<SelectUser | null> => {
+      if (attemptedRef.current) {
+        return null; // prevent second fetch when remounted quickly
+      }
+      attemptedRef.current = true;
+      const result = await getQueryFn<{ id: string } | null>({ on401: "returnNull" })(ctx as any);
+      return result as SelectUser | null;
+    },
+    refetchOnWindowFocus: false,
+    refetchInterval: false,
+    retry: false,
+    staleTime: 60_000,
   });
 
-  const loginMutation = useMutation({
-    mutationFn: async (credentials: LoginData) => {
-      const res = await apiRequest("POST", "/api/login", credentials);
-      return await res.json();
-    },
-    onSuccess: (user: SelectUser) => {
-      clearCsrfToken(); // Clear cached CSRF token to get a fresh one
-      queryClient.setQueryData(["/api/user"], user);
-      toast({
-        title: "Welcome back!",
-        description: "You have successfully logged in.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Login failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
-  const registerMutation = useMutation({
-    mutationFn: async (credentials: InsertUser) => {
-      const res = await apiRequest("POST", "/api/register", credentials);
-      return await res.json();
-    },
-    onSuccess: (user: SelectUser) => {
-      queryClient.setQueryData(["/api/user"], user);
-      toast({
-        title: "Welcome to AgroChain!",
-        description: "Your account has been created successfully.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Registration failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
-
-  const logoutMutation = useMutation({
-    mutationFn: async () => {
-      await apiRequest("POST", "/api/logout");
-    },
-    onSuccess: () => {
-      clearCsrfToken(); // Clear cached CSRF token
-      queryClient.setQueryData(["/api/user"], null);
-      toast({
-        title: "Logged out",
-        description: "You have been successfully logged out.",
-      });
-    },
-    onError: (error: Error) => {
-      toast({
-        title: "Logout failed",
-        description: error.message,
-        variant: "destructive",
-      });
-    },
-  });
+  const loginMutation = { mutate: () => {}, isPending: false };
+  const registerMutation = { mutate: () => {}, isPending: false };
+  const logoutMutation = { mutate: () => {}, isPending: false };
 
   return (
     <AuthContext.Provider
       value={{
-        user: user ?? null,
+  user: user ?? null,
         isLoading,
         error,
         loginMutation,

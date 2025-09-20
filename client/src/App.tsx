@@ -1,4 +1,5 @@
 import { Switch, Route } from "wouter";
+// Clerk components available globally where needed; unused ones removed to satisfy lint
 import { queryClient } from "./lib/queryClient";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { Toaster } from "@/components/ui/toaster";
@@ -21,7 +22,7 @@ const OpsConsole = lazy(() => import("@/pages/ops-console"));
 
 type Portal = "consumer" | "ops";
 
-function Router() {
+function Router({ disableClerk = false }: { disableClerk?: boolean }) {
   const [currentPortal, setCurrentPortal] = useState<Portal>("consumer");
 
   const handlePortalChange = (portal: Portal) => {
@@ -46,7 +47,8 @@ function Router() {
     <div className="relative">
       <PortalSelector 
         currentPortal={currentPortal} 
-        onPortalChange={handlePortalChange} 
+        onPortalChange={handlePortalChange}
+        disableClerk={disableClerk}
       />
       
       {currentPortal === "consumer" && (
@@ -90,7 +92,7 @@ function Router() {
   );
 }
 
-function App() {
+function App({ disableClerk = false }: { disableClerk?: boolean }) {
   return (
     <QueryClientProvider client={queryClient}>
       <ThemeProvider>
@@ -99,7 +101,7 @@ function App() {
             <TooltipProvider>
               <SkipNavigation />
               <Toaster />
-              <Router />
+              <Router disableClerk={disableClerk} />
             </TooltipProvider>
           </AuthProvider>
         </AccessibilityProvider>

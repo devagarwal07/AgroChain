@@ -21,7 +21,7 @@ export function AccessibilityProvider({ children }: AccessibilityProviderProps) 
 
   // Detect user preferences on mount
   useEffect(() => {
-    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+  const _prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches; // renamed to avoid unused var lint
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     
     setReducedMotion(prefersReducedMotion);

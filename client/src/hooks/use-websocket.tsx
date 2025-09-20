@@ -50,7 +50,7 @@ export function useWebSocket(path: string = "/ws") {
         console.error('Error parsing WebSocket message:', error);
       }
     };
-  }, []);
+  }, [path]);
 
   const disconnect = useCallback(() => {
     if (ws.current) {

@@ -96,7 +96,7 @@ export function QrScanner({ onClose, onScan }: QrScannerProps) {
         videoRef.current.srcObject = stream;
         setIsScanning(true);
       }
-    } catch (error) {
+  } catch {
       toast({
         title: "Camera access failed",
         description: "Unable to access camera. Please check permissions.",
@@ -373,7 +373,7 @@ export function QrScanner({ onClose, onScan }: QrScannerProps) {
                   <div className="text-muted-foreground">
                     <X className="mx-auto h-12 w-12 mb-4" />
                     <h3 className="text-lg font-semibold mb-2">Produce not found</h3>
-                    <p>The QR code "{qrCode}" was not found in our system.</p>
+                    <p>The QR code &ldquo;{qrCode}&rdquo; was not found in our system.</p>
                   </div>
                 </CardContent>
               </Card>

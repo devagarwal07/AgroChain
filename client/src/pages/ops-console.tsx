@@ -1,8 +1,7 @@
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useMutation } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { RealTimeMap } from "../components/real-time-map";
 import { BiddingTable } from "../components/bidding-table";
 import { ChatInterface } from "../components/chat-interface";
@@ -19,12 +18,14 @@ import {
   MessageSquare, 
   Users,
   Truck,
-  Bell,
   Tractor
 } from "lucide-react";
+import { apiRequest, queryClient } from '@/lib/queryClient';
+import { ScrollArea } from '@/components/ui/scroll-area';
 
 export default function OpsConsole() {
-  const { user, logoutMutation } = useAuth();
+  // Auth currently not used directly in this page; remove unused user variable
+  useAuth();
   const [activeTab, setActiveTab] = useState("dashboard");
 
   const { data: produceLots = [] } = useQuery<ProduceLot[]>({
@@ -136,27 +137,7 @@ export default function OpsConsole() {
               {activeTab === "chat" && "Chat Management"}
               {activeTab === "users" && "User Management"}
             </h2>
-            <div className="flex items-center space-x-4">
-              <Button variant="ghost" size="sm">
-                <Bell className="h-4 w-4" />
-              </Button>
-              {user && (
-                <div className="flex items-center space-x-3">
-                  <div className="w-8 h-8 bg-primary rounded-full flex items-center justify-center text-primary-foreground text-sm font-medium">
-                    {user.username.substring(0, 2).toUpperCase()}
-                  </div>
-                  <span className="text-sm font-medium">{user.username}</span>
-                  <Button 
-                    variant="outline" 
-                    size="sm"
-                    onClick={() => logoutMutation.mutate()}
-                    data-testid="button-logout"
-                  >
-                    Logout
-                  </Button>
-                </div>
-              )}
-            </div>
+            {/* User controls moved to unified PortalSelector component */}
           </div>
         </header>
 
@@ -248,15 +229,105 @@ export default function OpsConsole() {
             <Card>
               <CardHeader>
                 <CardTitle>User Management</CardTitle>
-                <CardDescription>Manage farmers, buyers, and admin accounts</CardDescription>
+                <p className="text-sm text-muted-foreground">Manage farmers, buyers, and admin accounts</p>
               </CardHeader>
               <CardContent>
-                <p className="text-muted-foreground">User management interface coming soon...</p>
+                {/* User Management Table */}
+                <UserManagement />
               </CardContent>
             </Card>
           )}
         </div>
       </div>
     </div>
+  );
+}
+
+// (imports consolidated at top)
+
+function UserManagement() {
+  const { data: users = [], isLoading } = useQuery<any[]>({
+    queryKey: ['/api/users']
+  });
+
+  const updateRole = useMutation({
+    mutationFn: async ({ id, role }: { id: string; role: string }) => {
+      const tokenRes = await apiRequest('GET', '/api/csrf-token');
+      const { csrfToken } = await tokenRes.json();
+      const res = await fetch(`/api/users/${id}/role`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json', 'x-csrf-token': csrfToken },
+        body: JSON.stringify({ role })
+      });
+      if (!res.ok) throw new Error('Failed to update role');
+      return res.json();
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/users'] })
+  });
+
+  const deleteUser = useMutation({
+    mutationFn: async (id: string) => {
+      const tokenRes = await apiRequest('GET', '/api/csrf-token');
+      const { csrfToken } = await tokenRes.json();
+      const res = await fetch(`/api/users/${id}`, {
+        method: 'DELETE',
+        headers: { 'x-csrf-token': csrfToken }
+      });
+      if (res.status === 204) return { id };
+      throw new Error('Delete failed');
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['/api/users'] })
+  });
+
+  if (isLoading) return <div className="text-sm text-muted-foreground">Loading users...</div>;
+
+  return (
+    <ScrollArea className="max-h-96">
+      <table className="w-full text-sm">
+        <thead>
+          <tr className="text-left border-b">
+            <th className="py-2 pr-4">Username</th>
+            <th className="py-2 pr-4">Role</th>
+            <th className="py-2 pr-4">Created</th>
+            <th className="py-2 pr-4" aria-label="actions" />
+          </tr>
+        </thead>
+        <tbody>
+          {users.map(u => (
+            <tr key={u.id} className="border-b last:border-none">
+              <td className="py-2 pr-4 font-medium">{u.username}</td>
+              <td className="py-2 pr-4">
+                <select
+                  className="border rounded px-2 py-1 bg-background"
+                  value={u.role}
+                  onChange={e => updateRole.mutate({ id: u.id, role: e.target.value })}
+                  disabled={updateRole.isPending}
+                >
+                  <option value="farmer">farmer</option>
+                  <option value="buyer">buyer</option>
+                  <option value="admin">admin</option>
+                </select>
+              </td>
+              <td className="py-2 pr-4 text-muted-foreground">
+                {u.createdAt ? new Date(u.createdAt).toLocaleDateString() : ''}
+              </td>
+              <td className="py-2 pr-4">
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={deleteUser.isPending}
+                  onClick={() => deleteUser.mutate(u.id)}
+                >
+                  Delete
+                </Button>
+              </td>
+            </tr>
+          ))}
+          {users.length === 0 && (
+            <tr><td colSpan={4} className="py-4 text-center text-muted-foreground">No users found</td></tr>
+          )}
+        </tbody>
+      </table>
+    </ScrollArea>
   );
 }

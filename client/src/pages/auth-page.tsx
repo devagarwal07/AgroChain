@@ -1,93 +1,26 @@
 import { useState } from "react";
 import { useAuth } from "@/hooks/use-auth";
-import { AccessibleButton } from "@/components/accessible-button";
-import { AccessibleInput, AccessibleSelect } from "@/components/accessible-form";
-import { useAccessibility, ScreenReaderOnly } from "@/components/accessibility-provider";
+import { useAccessibility } from "@/components/accessibility-provider";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
-import { Label } from "@/components/ui/label";
-import { Input } from "@/components/ui/input";
-import { SelectItem } from "@/components/ui/select";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
-import { useForm } from "react-hook-form";
-import { zodResolver } from "@hookform/resolvers/zod";
-import { insertUserSchema } from "@shared/schema";
-import { z } from "zod";
+import { SignIn, SignUp } from '@clerk/clerk-react';
 import { Redirect } from "wouter";
-import { Sprout, Shield, Truck, BarChart3 } from "lucide-react";
+import { Sprout, Shield, Truck } from "lucide-react";
 
-const loginSchema = z.object({
-  username: z.string().min(1, "Username is required"),
-  password: z.string().min(1, "Password is required"),
-});
-
-const registerSchema = insertUserSchema.extend({
-  confirmPassword: z.string(),
-}).refine((data) => data.password === data.confirmPassword, {
-  message: "Passwords don't match",
-  path: ["confirmPassword"],
-});
-
-type LoginForm = z.infer<typeof loginSchema>;
-type RegisterForm = z.infer<typeof registerSchema>;
+// Legacy schema removed; Clerk handles validation
 
 export default function AuthPage() {
-  const { user, loginMutation, registerMutation } = useAuth();
-  const { announceToScreenReader, focusFirstError } = useAccessibility();
+  const { user } = useAuth();
+  useAccessibility();
   const [activeTab, setActiveTab] = useState("login");
-
-  const loginForm = useForm<LoginForm>({
-    resolver: zodResolver(loginSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-    },
-  });
-
-  const registerForm = useForm<RegisterForm>({
-    resolver: zodResolver(registerSchema),
-    defaultValues: {
-      username: "",
-      password: "",
-      confirmPassword: "",
-      role: "farmer",
-      email: "",
-      farmName: "",
-      location: "",
-    },
-  });
-
-  const onLogin = (data: LoginForm) => {
-    console.log('Login form submitted:', data);
-    announceToScreenReader('Attempting to sign in...', 'polite');
-    loginMutation.mutate(data, {
-      onSuccess: () => {
-        announceToScreenReader('Successfully signed in. Redirecting to dashboard.', 'polite');
-      },
-      onError: (error: any) => {
-        announceToScreenReader(`Sign in failed: ${error?.message || 'Please check your credentials and try again.'}`, 'assertive');
-        focusFirstError();
-      }
-    });
-  };
-
-  const onRegister = (data: RegisterForm) => {
-    const { confirmPassword, ...registerData } = data;
-    announceToScreenReader('Creating your account...', 'polite');
-    registerMutation.mutate(registerData, {
-      onSuccess: () => {
-        announceToScreenReader('Account created successfully. You are now signed in.', 'polite');
-      },
-      onError: (error: any) => {
-        announceToScreenReader(`Account creation failed: ${error?.message || 'Please check your information and try again.'}`, 'assertive');
-        focusFirstError();
-      }
-    });
-  };
+  // Form logic removed; Clerk widgets below
 
   // Redirect if already logged in
   if (user) {
     return <Redirect to="/" />;
   }
+
+  const clerkAvailable = typeof window !== 'undefined' && (window as any).Clerk;
 
   return (
     <div className="min-h-screen flex bg-background">
@@ -136,141 +69,29 @@ export default function AuthPage() {
               <Card>
                 <CardHeader>
                   <CardTitle>Welcome Back</CardTitle>
-                  <CardDescription>
-                    Sign in to your account to continue
-                  </CardDescription>
+                  <CardDescription>Sign in to your account to continue</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={loginForm.handleSubmit(onLogin)} className="space-y-4" noValidate aria-label="Sign in to your account">
-                    <AccessibleInput
-                      label="Username"
-                      placeholder="Enter your username"
-                      required
-                      error={loginForm.formState.errors.username?.message}
-                      data-testid="input-login-username"
-                      {...loginForm.register("username")}
-                    />
-
-                    <AccessibleInput
-                      label="Password"
-                      type="password"
-                      placeholder="Enter your password"
-                      required
-                      error={loginForm.formState.errors.password?.message}
-                      data-testid="input-login-password"
-                      {...loginForm.register("password")}
-                    />
-
-                    <AccessibleButton
-                      type="button"
-                      className="w-full"
-                      loading={loginMutation.isPending}
-                      loadingText="Signing in..."
-                      data-testid="button-login-submit"
-                      onClick={() => loginForm.handleSubmit(onLogin)()}
-                      ariaLabel="Sign in to your account"
-                    >
-                      Sign In
-                    </AccessibleButton>
-                  </form>
+                  {clerkAvailable ? (
+                    <SignIn routing="hash" signUpUrl="#register" />
+                  ) : (
+                    <div className="text-sm text-muted-foreground">Authentication temporarily unavailable (Clerk not initialized).</div>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
-
             <TabsContent value="register">
               <Card>
                 <CardHeader>
                   <CardTitle>Create Account</CardTitle>
-                  <CardDescription>
-                    Join the AgroChain platform today
-                  </CardDescription>
+                  <CardDescription>Join the AgroChain platform today</CardDescription>
                 </CardHeader>
                 <CardContent>
-                  <form onSubmit={registerForm.handleSubmit(onRegister)} className="space-y-4">
-                    <AccessibleInput
-                      label="Username"
-                      placeholder="Choose a username"
-                      required
-                      error={registerForm.formState.errors.username?.message}
-                      data-testid="input-register-username"
-                      {...registerForm.register("username")}
-                    />
-
-                    <AccessibleInput
-                      label="Email"
-                      type="email"
-                      placeholder="your@email.com"
-                      required
-                      error={registerForm.formState.errors.email?.message}
-                      data-testid="input-register-email"
-                      {...registerForm.register("email")}
-                    />
-
-                    <AccessibleSelect
-                      label="Role"
-                      value={registerForm.watch("role") || "farmer"}
-                      onValueChange={(value) => registerForm.setValue("role", value)}
-                      required
-                      error={registerForm.formState.errors.role?.message}
-                      id="register-role"
-                    >
-                      <SelectItem value="farmer">Farmer</SelectItem>
-                      <SelectItem value="buyer">Buyer</SelectItem>
-                      <SelectItem value="admin">Admin</SelectItem>
-                    </AccessibleSelect>
-
-                    {registerForm.watch("role") === "farmer" && (
-                      <>
-                        <AccessibleInput
-                          label="Farm Name"
-                          placeholder="Your farm name"
-                          error={registerForm.formState.errors.farmName?.message}
-                          data-testid="input-register-farmname"
-                          {...registerForm.register("farmName")}
-                        />
-
-                        <AccessibleInput
-                          label="Location"
-                          placeholder="City, State"
-                          error={registerForm.formState.errors.location?.message}
-                          data-testid="input-register-location"
-                          {...registerForm.register("location")}
-                        />
-                      </>
-                    )}
-
-                    <AccessibleInput
-                      label="Password"
-                      type="password"
-                      placeholder="Create a password"
-                      required
-                      error={registerForm.formState.errors.password?.message}
-                      data-testid="input-register-password"
-                      {...registerForm.register("password")}
-                    />
-
-                    <AccessibleInput
-                      label="Confirm Password"
-                      type="password"
-                      placeholder="Confirm your password"
-                      required
-                      error={registerForm.formState.errors.confirmPassword?.message}
-                      data-testid="input-register-confirm-password"
-                      {...registerForm.register("confirmPassword")}
-                    />
-
-                    <AccessibleButton
-                      type="button"
-                      className="w-full"
-                      loading={registerMutation.isPending}
-                      loadingText="Creating account..."
-                      data-testid="button-register-submit"
-                      onClick={() => registerForm.handleSubmit(onRegister)()}
-                      ariaLabel="Create your account"
-                    >
-                      Create Account
-                    </AccessibleButton>
-                  </form>
+                  {clerkAvailable ? (
+                    <SignUp routing="hash" signInUrl="#login" />
+                  ) : (
+                    <div className="text-sm text-muted-foreground">Registration unavailable. Missing Clerk publishable key.</div>
+                  )}
                 </CardContent>
               </Card>
             </TabsContent>
@@ -315,9 +136,7 @@ export default function AuthPage() {
               </div>
 
               <div className="flex items-center space-x-4">
-                <div className="w-10 h-10 bg-chart-1/10 rounded-lg flex items-center justify-center">
-                  <BarChart3 className="h-6 w-6 text-chart-1" />
-                </div>
+                <div className="w-10 h-10 bg-chart-1/10 rounded-lg flex items-center justify-center" aria-hidden="true" />
                 <div>
                   <h3 className="font-semibold text-foreground">AI Analytics</h3>
                   <p className="text-sm text-muted-foreground">Smart insights for better farming decisions</p>

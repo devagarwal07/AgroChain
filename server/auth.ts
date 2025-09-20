@@ -82,11 +82,11 @@ export function setupAuth(app: Express) {
       }
       // Attach for downstream
       req.user = user;
-      return res.json(user);
+      return res.json({ user });
     }
 
     const user = req.user;
-    if (!user) return res.sendStatus(401);
-    res.json(user);
+    if (!user) return res.status(200).json({ user: null });
+    res.json({ user });
   });
 }

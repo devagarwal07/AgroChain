@@ -30,8 +30,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         return null; // prevent second fetch when remounted quickly
       }
       attemptedRef.current = true;
-      const result = await getQueryFn<{ id: string } | null>({ on401: "returnNull" })(ctx as any);
-      return result as SelectUser | null;
+      const result = await getQueryFn<{ user: SelectUser | null }>({ on401: "returnNull" })(ctx as any);
+      return result?.user ?? null;
     },
     refetchOnWindowFocus: false,
     refetchInterval: false,
